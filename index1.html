@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Tracker</title>
+<meta name="claude:search" content="A phone-sized health diary. Log weight and body measurements, workouts, food with protein, carbs and fat, and daily habits such as water, sleep and steps. Shows what is left to eat today, a weight trend chart and weekly exercise. Similar to a macro counter or fitness log app.">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Daily Tracker">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0d15);--ink:light-dark(#2a0d1c,#fbeaf2);--mute:light-dark(#75566a,#c5a3b5);--line:light-dark(#eadbe3,#45283a);--soft:light-dark(#fbf1f6,#2b1622);--field:light-dark(#6b0f3c,#3d0a24);--onfield:#fff;--fieldmute:#f3c6da;--track:light-dark(#8d2f5e,#64264a);--gold:#ffbe2e;--mark:light-dark(#a3195b,#e0568f);--btn:light-dark(#8a1450,#ffbe2e);--onbtn:light-dark(#fff,#2a0d1c);--bad:light-dark(#a32100,#ff9d85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Rethink Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}h2{font-size:1.3rem;line-height:1.2;font-weight:700}h3{font-size:1rem;font-weight:700}
+.mute{color:var(--mute)}.small{font-size:.9rem}
+.wrap{max-width:720px;margin:0 auto;padding:0 18px}
+header{background:var(--field);color:var(--onfield);padding:calc(14px + env(safe-area-inset-top)) 0 26px}
+header .mute{color:var(--fieldmute)}
+.top{display:flex;align-items:center;gap:4px;min-height:44px}
+.top h1{font-size:1.15rem;font-weight:700;flex:1}
+.big{font-size:clamp(3.4rem,18vw,5rem);line-height:1;font-weight:800;letter-spacing:-.03em;margin:14px 0 4px}
+.big small{font-size:.32em;font-weight:600;letter-spacing:0;margin-left:.25em}
+.tubes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.tube{position:relative;height:148px;border-radius:14px;background:var(--track);overflow:hidden;isolation:isolate}
+.tube i{position:absolute;inset:auto 0 0;background:var(--gold);z-index:-1;transition:height .5s}
+.cap{margin-top:8px;line-height:1.3}.cap b{display:block;font-size:1.15rem}
+section{padding:24px 0;border-bottom:1px solid var(--line)}section:last-child{border:0}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:0;background:var(--soft);color:var(--ink);font-weight:600;padding:8px 16px}
+button.main{background:var(--btn);color:var(--onbtn)}button.full{width:100%}
+button:disabled{opacity:.5;cursor:default}
+button.icon{background:none;color:inherit;width:44px;padding:0;font-size:1.5rem;line-height:1}
+button.bad{color:var(--bad)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
+.item{display:flex;width:100%;text-align:left;gap:12px;align-items:center;background:none;border-radius:0;padding:11px 0;border-top:1px solid var(--line);font-weight:400}
+.item:first-child{border-top:0}.item>span:first-child{flex:1}.item b{display:block;font-weight:600;overflow-wrap:anywhere}
+.item .n{font-weight:700;white-space:nowrap}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:-22px;position:relative}
+.quick button{padding:12px 6px;background:var(--gold);color:#2a0d1c;font-weight:700}
+.habits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.habit{background:var(--soft);border-radius:14px;padding:12px 14px;text-align:left;display:block;width:100%}
+.habit b{display:block;font-size:1.5rem;line-height:1.2;font-weight:700}
+.habit .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.habit .row button{background:var(--bg);width:44px;padding:0;font-size:1.3rem}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}
+.grid div{padding:10px 0;border-top:1px solid var(--line)}.grid b{display:block;font-size:1.35rem;line-height:1.25;font-weight:700}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{background:none;border-radius:0;min-height:60px;padding:6px 2px;color:var(--mute);font-size:.86rem;display:grid;justify-items:center;gap:2px}
+nav button[aria-current]{color:var(--mark);font-weight:700}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:92dvh;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#1c0d15a6}
+.sheet{padding:10px 18px calc(24px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.sheet .head{position:sticky;top:0;background:var(--bg);margin:0;z-index:2;padding:6px 0}
+label{display:block;font-weight:600;font-size:.94rem}
+input,select,textarea{display:block;width:100%;min-height:46px;margin-top:4px;padding:8px 12px;border:1px solid var(--mute);border-radius:10px;background:var(--bg);font-size:16px;font-weight:400}
+input[type=checkbox]{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--mark);flex:none}
+.check{display:flex;gap:12px;align-items:center;min-height:44px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{border-radius:22px;padding:8px 14px;font-weight:500;overflow-wrap:anywhere}
+.chips button[aria-pressed=true]{background:var(--btn);color:var(--onbtn);font-weight:700}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px}.note.warn{color:var(--bad)}
+.set{display:grid;grid-template-columns:minmax(0,1.7fr) 1fr 1fr 1.2fr 44px;gap:6px;align-items:end}.set label{font-size:.86rem}.set input{padding:8px}
+svg.chart{display:block;width:100%;height:200px;touch-action:pan-y;overflow:visible}
+svg.chart text{fill:var(--mute);font-size:13px;font-family:inherit}svg.chart .lab{fill:var(--ink);font-weight:700}
+.tip{min-height:1.5em;font-size:.94rem}
+#toast{position:fixed;inset:auto 16px calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:9;min-height:48px}
+#toast button{background:none;color:inherit;text-decoration:underline}
+.live{font-size:3rem;font-weight:800;line-height:1.1}
+@media(max-width:380px){.set{grid-template-columns:repeat(3,minmax(0,1fr))}.set label:first-child{grid-column:1/3}.set button{grid-row:1;grid-column:3;justify-self:end}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="view"><header><div class="wrap"><div class="top"><h1>Daily Tracker</h1></div><p class="mute">Opening your diary…</p></div></header></main>
+<nav aria-label="Sections"><div id="tabs"></div></nav>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+"use strict";
+const $ = id => document.getElementById(id);
+const VERSION = "6", LB = 0.45359237, DAY = 864e5;
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
+const pad = n => String(n).padStart(2, "0");
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dateOf = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d, 12); };
+const shift = (k, n) => { const d = dateOf(k); d.setDate(d.getDate() + n); return keyOf(d); };
+const today = () => keyOf(new Date());
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const niceDate = k => k === today() ? "Today" : k === shift(today(), -1) ? "Yesterday" : dateOf(k).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+const when = t => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const fmt = (n, d = 0) => n.toLocaleString([], { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/* ---------- Settings and lists ---------- */
+const HABITS = {
+  water: { name: "Water", unit: "cups", goal: 8, step: 1, on: true },
+  sleep: { name: "Sleep", unit: "hours", goal: 8, on: true, max: 24 },
+  steps: { name: "Steps", unit: "steps", goal: 8000, on: true, max: 100000 },
+  energy: { name: "Energy", unit: "out of 5", on: true, max: 5 },
+  pulse: { name: "Resting heart rate", unit: "bpm", max: 220 },
+  waist: { name: "Waist", unit: "inches", max: 90 },
+  fiber: { name: "Fiber", unit: "grams", goal: 25, max: 200 }
+};
+const DEFAULTS = { calories: 1750, protein: 100, carbs: 200, fat: 60, minutes: 150, strength: 2, unit: "lb", feet: "", inches: "", age: "", sex: "", day1: "", habits: Object.keys(HABITS).filter(k => HABITS[k].on), checked: false };
+const METRICS = {
+  kg: { name: "Weight", mass: 1 }, bmi: { name: "BMI", d: 1 }, fat: { name: "Body fat", u: "%", d: 1 }, leanKg: { name: "Fat-free weight", mass: 1 },
+  muscleKg: { name: "Muscle mass", mass: 1 }, skelKg: { name: "Skeletal muscles", mass: 1, est: 1 }, subcut: { name: "Subcutaneous fat", u: "%", d: 1 },
+  visceral: { name: "Visceral fat", d: 0 }, water: { name: "Body water", u: "%", d: 1 }, boneKg: { name: "Bone mass", mass: 1 },
+  bodyAge: { name: "Metabolic age", d: 0 }, protein: { name: "Protein", u: "%", d: 1 }, bmr: { name: "Resting calories", d: 0 }
+};
+const KINDS = ["Strength", "Walk", "Run", "Cycling", "Yoga", "Swim", "Other"];
+const MEALS = ["Breakfast", "Lunch", "Dinner", "Snack"];
+const MACROS = [["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"]];
+
+/* ---------- Saving. Inside Claude: a private database. As a plain web page: this browser. ---------- */
+let days = {}, settings = { ...DEFAULTS }, ready = false, trouble = "", save = null, sampleFn = null, downloads = null;
+const chain = {};
+const inOrder = (k, fn) => chain[k] = (chain[k] || Promise.resolve()).catch(() => {}).then(fn);
+const blank = date => ({ date, food: [], workouts: [], weights: [], habits: {} });
+
+function openLocal() {
+  const KEY = "daily-tracker.v1";
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const put = o => localStorage.setItem(KEY, JSON.stringify(o));
+  save = {
+    async day(date, change) { const o = read(); o.days ||= {}; const d = { ...blank(date), ...o.days[date] }; change(d); o.days[date] = d; put(o); days = o.days; draw(); },
+    async settings(s) { const o = read(); o.settings = s; put(o); settings = { ...DEFAULTS, ...s }; draw(); }
+  };
+  const load = () => { const o = read(); days = o.days || {}; settings = { ...DEFAULTS, ...o.settings }; ready = true; draw(); };
+  addEventListener("storage", load); load();
+}
+async function openCloud() {
+  const slow = setTimeout(() => { trouble = "Still trying to reach your diary. Check your internet connection."; draw(); }, 10000);
+  const fail = t => { clearTimeout(slow); trouble = t; draw(); };
+  const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+  const me = user && await user.id();
+  if (!db || !me) return fail("Your diary can't be opened here. Sign in to Claude, then open this page again.");
+  const base = "data/users/" + me, col = db.collection(base + "/lists/days"), conf = db.doc(base + "/settings");
+  const fresh = async ref => {
+    for (let i = 0; i < 4; i++) { const s = await ref.get(); if (!s.metadata.fromCache) return s; await new Promise(r => setTimeout(r, 700)); }
+    throw new Error("offline");
+  };
+  save = {
+    day: (date, change) => inOrder(date, async () => {
+      const s = await fresh(col.doc(date)), d = { ...blank(date), ...JSON.parse(JSON.stringify(s.exists ? s.data() : {})) };
+      change(d); await col.doc(date).set(JSON.parse(JSON.stringify(d)));
+    }),
+    settings: s => inOrder("settings", () => conf.set(JSON.parse(JSON.stringify(s))))
+  };
+  const got = { days: false, conf: false };
+  const seen = (k, snap) => { if (!snap.metadata.fromCache) got[k] = true; if (got.days && got.conf) { ready = true; trouble = ""; clearTimeout(slow); } draw(); };
+  const dead = () => { save = null; fail("The connection to your diary was lost. Close this page and open it again."); };
+  col.orderBy("date", "desc").limit(1000).onSnapshot(q => { days = Object.fromEntries(q.docs.map(d => [d.id, { ...blank(d.id), ...d.data() }])); seen("days", q); }, dead);
+  conf.onSnapshot(s => { settings = { ...DEFAULTS, ...(s.exists ? s.data() : {}) }; seen("conf", s); }, dead);
+  claude.use("sample").then(s => { sampleFn = s; }); claude.use("downloads").then(d => { downloads = d; });
+}
+async function commit(fn, done, undo) {
+  if (!ready || !save) { toast("Your diary isn't open yet, so nothing was saved."); return false; }
+  try { await fn(); if (done) toast(done, undo); return true; }
+  catch (e) { toast(e && e.code === "quota_exceeded" ? "Not saved. Your diary is full." : "Not saved. Check your connection and try again."); return false; }
+}
+let toastTimer;
+function toast(text, undo) {
+  const t = $("toast"); t.textContent = text; t.hidden = false;
+  // a modal dialog covers the page, so show the message inside it
+  (dlg.open ? dlg : document.body).append(t);
+  if (undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.onclick = () => { t.hidden = true; commit(undo, "Put back"); }; t.append(b); }
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+}
+
+/* ---------- Sums ---------- */
+const day = k => days[k] || blank(k);
+const total = k => day(k).food.reduce((s, f) => { for (const m of ["calories", "protein", "carbs", "fat"]) s[m] += +f[m] || 0; return s; }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
+const allWeights = () => Object.values(days).flatMap(d => (d.weights || []).map(w => ({ ...w, date: d.date }))).sort((a, b) => a.t - b.t);
+const dayCount = k => { const n = settings.day1 ? Math.round((dateOf(k) - dateOf(settings.day1)) / DAY) + 1 : 0; return n > 0 ? "Day " + fmt(n) : ""; };
+const weekOf = k => { const d = dateOf(k), start = shift(k, -((d.getDay() + 6) % 7)); return Array.from({ length: 7 }, (_, i) => shift(start, i)); };
+const cm = () => { const h = (num(settings.feet) || 0) * 12 + (num(settings.inches) || 0); return h >= 36 && h <= 90 ? h * 2.54 : null; };
+const profile = () => { const c = cm(), a = num(settings.age); return c && a >= 10 && a <= 110 && settings.sex ? { cm: c, age: Math.round(a), male: settings.sex === "m" } : null; };
+const massNum = kg => settings.unit === "kg" ? kg : kg / LB;
+const mass = kg => fmt(massNum(kg), 1) + " " + settings.unit;
+const val = (k, v) => METRICS[k].mass ? mass(v) : fmt(v, METRICS[k].d) + (METRICS[k].u || "");
+function fill(w) {   // numbers worked out from what the scale sent
+  const r = { ...w }, c = cm(), p = profile();
+  if (!r.bmi && c) r.bmi = r.kg / (c / 100) ** 2;
+  if (r.fat) r.leanKg = r.kg * (1 - r.fat / 100);
+  if (p && p.age >= 18 && r.ohm >= 200 && r.ohm <= 1200) r.skelKg = 0.401 * p.cm * p.cm / r.ohm + (p.male ? 3.825 : 0) - 0.071 * p.age + 5.102;   // Janssen 2000
+  return r;
+}
+
+/* ---------- Charts ---------- */
+const ticks = (lo, hi) => { const raw = (hi - lo) / 3 || 1, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].find(x => x * p >= raw) * p, out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(+v.toFixed(6)); return out; };
+function lineChart(svg, pts, show, tip) {
+  const W = svg.clientWidth || 320, H = 200, L = 44, R = 14, T = 24, B = 26;
+  let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v)); const gap = Math.max((hi - lo) * .2, hi * .01, .5); lo -= gap; hi += gap;
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t, x = t => t1 === t0 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const day = t => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" }), end = pts[pts.length - 1];
+  svg.innerHTML = ticks(lo, hi).map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v, v % 1 ? 1 : 0)}</text>`).join("")
+    + (pts.length > 1 ? `<path d="M${pts.map(p => x(p.t).toFixed(1) + " " + y(p.v).toFixed(1)).join("L")}" fill="none" stroke="var(--mark)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : "")
+    + `<line class="cross" y1="${T}" y2="${H - B}" stroke="var(--mute)" visibility="hidden"/><circle class="dot" cx="${x(end.t)}" cy="${y(end.v)}" r="5" fill="var(--mark)" stroke="var(--bg)" stroke-width="2"/>`
+    + `<text class="lab" x="${Math.min(x(end.t) + 5, W - R)}" y="${y(end.v) - 18}" text-anchor="${pts.length > 1 ? "end" : "middle"}">${esc(show(end.v))}</text>`
+    + (day(t0) === day(t1) ? `<text x="${x(t1)}" y="${H - 6}" text-anchor="middle">${day(t0)}</text>` : `<text x="${L}" y="${H - 6}">${day(t0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${day(t1)}</text>`);
+  const at = i => { const p = pts[i], c = svg.querySelector(".cross"), d = svg.querySelector(".dot"); c.setAttribute("x1", x(p.t)); c.setAttribute("x2", x(p.t)); c.setAttribute("visibility", "visible"); d.setAttribute("cx", x(p.t)); d.setAttribute("cy", y(p.v)); tip.textContent = show(p.v) + ", " + when(p.t); pos = i; };
+  let pos = pts.length - 1;
+  svg.onpointermove = svg.onpointerdown = e => { const px = e.clientX - svg.getBoundingClientRect().left; at(pts.reduce((b, p, i) => Math.abs(x(p.t) - px) < Math.abs(x(pts[b].t) - px) ? i : b, 0)); };
+  svg.onkeydown = e => { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); at(Math.max(0, Math.min(pts.length - 1, pos + n))); } };
+}
+function barChart(svg, bars, goal, show, tip) {
+  const W = svg.clientWidth || 320, H = 170, L = 44, T = 22, B = 26, top = Math.max(goal || 0, ...bars.map(b => b.v), 1) * 1.12, y = v => T + (1 - v / top) * (H - T - B), slot = (W - L) / bars.length, w = Math.min(24, slot - 6);
+  svg.style.height = H + "px";
+  svg.innerHTML = ticks(0, top).map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("")
+    + bars.map((b, i) => { const cx = L + slot * (i + .5), h = H - B - y(b.v), r = Math.min(4, h); return (h > 0 ? `<path d="M${cx - w / 2} ${H - B}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z" fill="var(--mark)"/>` : "") + `<text x="${cx}" y="${H - 6}" text-anchor="middle" ${b.now ? 'class="lab"' : ""}>${esc(b.x)}</text><rect data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T}" fill="transparent"/>`; }).join("")
+    + (goal ? `<line x1="${L}" x2="${W}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none"/><text x="${W}" y="${y(goal) - 6}" text-anchor="end">Goal ${fmt(goal)}</text>` : "");
+  svg.onpointermove = svg.onpointerdown = e => { const i = e.target.dataset.i; if (i) tip.textContent = bars[i].full + ": " + show(bars[i].v); };
+}
+
+/* ---------- Views ---------- */
+let tab = "today", date = today(), range = 90, metric = "kg", shownToday = today(), sheet = null;
+const TABS = {
+  today: ["Today", '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>'],
+  body: ["Body", '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 10a5.5 5.5 0 0 1 8 0M12 12l1.5-3"/>'],
+  move: ["Workouts", '<path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10"/>'],
+  food: ["Food", '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4"/>']
+};
+const top = (title, right = "") => `<div class="top"><h1>${title}</h1>${right}<button class="icon" data-go="settings" aria-label="Goals and settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>`;
+const dayNav = () => `<button class="icon" data-day="-1" aria-label="Day before">‹</button><button class="icon" data-day="1" aria-label="Day after" ${date >= today() ? "disabled" : ""}>›</button>`;
+const warn = () => trouble ? `<div class="wrap"><p class="note warn" role="alert" style="margin-top:14px">${esc(trouble)}</p></div>` : "";
+function macroHead() {
+  const s = total(date), left = Math.round(settings.calories - s.calories);
+  return `<p class="big">${fmt(Math.abs(left))}<small>calories ${left < 0 ? "over" : "left"}</small></p><p class="mute">${fmt(Math.round(s.calories))} eaten of ${fmt(settings.calories)}</p>
+  <div class="tubes">${MACROS.map(([k, n]) => `<div><div class="tube"><i style="height:${Math.min(100, s[k] / (settings[k] || 1) * 100)}%"></i></div><p class="cap"><b>${n}</b>${fmt(Math.round(s[k]))} of ${fmt(settings[k])} g</p></div>`).join("")}</div>`;
+}
+const foodRows = k => day(k).food.map(f => `<button class="item" data-go="food" data-id="${esc(f.id)}"><span><b>${esc(f.name)}</b><span class="mute small">${esc(f.meal)}. Protein ${fmt(+f.protein || 0)}, carbs ${fmt(+f.carbs || 0)}, fat ${fmt(+f.fat || 0)} g</span></span><span class="n">${fmt(+f.calories || 0)}</span></button>`).join("");
+const setText = x => `${esc(x.name)}${x.reps ? ` ${x.sets || 1}×${x.reps}` : x.sets ? ` ${x.sets} sets` : ""}${x.weight ? " at " + fmt(x.weight, x.weight % 1 ? 1 : 0) + " " + esc(x.unit || "lb") : ""}`;
+const moveRow = (w, d) => `<button class="item" data-go="workout" data-id="${esc(w.id)}" data-date="${d}"><span><b>${esc(w.kind)}${w.distance ? ", " + fmt(w.distance, 1) + " mi" : ""}</b><span class="mute small">${d === date && tab === "today" ? "" : niceDate(d) + ". "}${esc(w.effort)}${w.sets?.length ? ". " + w.sets.map(setText).join(", ") : ""}${w.notes ? ". " + esc(w.notes) : ""}</span></span><span class="n">${fmt(w.minutes || 0)} min</span></button>`;
+const VIEWS = {
+  today() {
+    const d = day(date), w = allWeights().filter(x => x.date <= date).pop();
+    return `<header><div class="wrap">${top(niceDate(date) + (dayCount(date) ? `<span class="mute" style="font-weight:500">, ${dayCount(date)}</span>` : ""), dayNav())}${macroHead()}<div style="height:22px"></div></div></header>${warn()}<div class="wrap">
+    <div class="quick"><button data-go="food">Add food</button><button data-go="workout">Add workout</button><button data-go="weigh">Weigh in</button></div>
+    ${settings.checked ? "" : `<section><p class="note">These goals are my starting guesses, not advice. <button data-go="settings" style="display:block;margin-top:8px" class="main">Check goals and your details</button></p></section>`}
+    <section><div class="head"><h2>Daily check</h2></div><div class="habits">${settings.habits.filter(k => HABITS[k]).map(k => { const h = HABITS[k], v = d.habits[k];
+      return h.step ? `<div class="habit"><span class="small">${h.name}</span><b>${v ?? 0}<span class="mute small"> of ${h.goal} ${h.unit}</span></b><div class="row"><button data-step="-1" data-h="${k}" aria-label="One less cup">−</button><button data-step="1" data-h="${k}" aria-label="One more cup">+</button></div></div>`
+        : `<button class="habit" data-go="habit" data-h="${k}"><span class="small">${h.name}</span><b>${v == null ? "Add" : fmt(v, v % 1 ? 1 : 0)}</b><span class="mute small">${v != null && h.goal ? "goal " + fmt(h.goal) + " " : ""}${h.unit}</span></button>`; }).join("")}</div></section>
+    <section><div class="head"><h2>Weight</h2></div>${w ? `<button class="item" data-tab="body"><span><b>${mass(w.kg)}</b><span class="mute small">${when(w.t)}</span></span><span class="n">See trend</span></button>` : `<p class="mute">No weigh-in yet.</p>`}</section>
+    <section><h2>Workouts</h2>${d.workouts.map(x => moveRow(x, date)).join("") || `<p class="mute">Nothing logged for this day.</p>`}</section>
+    <section><h2>Food</h2>${foodRows(date) || `<p class="mute">Nothing logged for this day.</p>`}</section></div>`;
+  },
+  body() {
+    const all = allWeights().map(fill), last = all[all.length - 1], prev = all[all.length - 2], c = cm();
+    const diff = last && prev ? massNum(last.kg) - massNum(prev.kg) : null;
+    const have = Object.keys(METRICS).filter(k => all.some(w => w[k] != null)); if (!have.includes(metric)) metric = "kg";
+    const latest = k => { for (let i = all.length - 1; i >= 0; i--) if (all[i][k] != null) return all[i]; };
+    return `<header><div class="wrap">${top("Body")}${last ? `<p class="big">${fmt(massNum(last.kg), 1)}<small>${settings.unit}</small></p><p class="mute">${when(last.t)}${diff == null ? "" : ". " + (Math.abs(diff) < .05 ? "Same as" : fmt(Math.abs(diff), 1) + " " + settings.unit + (diff < 0 ? " less than" : " more than")) + " last time"}</p>` : `<p class="big" style="font-size:2.4rem">No weigh-in yet</p><p class="mute">Your first one starts the trend.</p>`}<div style="height:22px"></div></div></header>${warn()}<div class="wrap">
+    <div class="quick" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-go="scale">Read my scale</button><button data-go="weight">Type a weight</button></div>
+    ${last ? `<section><div class="head"><h2>Trend</h2><select id="metric" aria-label="Measurement" style="width:auto;margin:0">${have.map(k => `<option value="${k}" ${k === metric ? "selected" : ""}>${METRICS[k].name}</option>`).join("")}</select></div>
+    <div class="chips" role="group" aria-label="Time range">${[[30, "30 days"], [90, "90 days"], [0, "All"]].map(([n, t]) => `<button data-range="${n}" aria-pressed="${n === range}">${t}</button>`).join("")}</div>
+    <p class="tip mute" id="tip" style="margin-top:10px">Touch the chart to see a date.</p><svg class="chart" id="line" tabindex="0" role="img" aria-label="${METRICS[metric].name} over time. All values are in the history below."></svg></section>
+    <section><h2 style="margin-bottom:8px">Latest measurements</h2><div class="grid">${have.map(k => { const w = latest(k); return `<div><span class="small mute">${METRICS[k].name}${METRICS[k].est ? " (estimate)" : ""}</span><b>${val(k, w[k])}</b>${w !== last ? `<span class="small mute">${when(w.t)}</span>` : ""}</div>`; }).join("")}${c ? `<div><span class="small mute">Standard weight</span><b>${fmt(massNum(18.5 * (c / 100) ** 2))}–${fmt(massNum(24.9 * (c / 100) ** 2))} ${settings.unit}</b><span class="small mute">BMI 18.5 to 24.9</span></div>` : ""}</div>
+    <p class="small mute" style="margin-top:12px">Home scales estimate everything except weight, so watch the trend more than any single number.</p></section>
+    <section><h2>History</h2>${all.slice().reverse().slice(0, 60).map(w => `<button class="item" data-go="weight" data-id="${esc(w.id)}" data-date="${w.date}"><span><b>${mass(w.kg)}</b><span class="mute small">${when(w.t)}${metric !== "kg" && w[metric] != null ? ". " + METRICS[metric].name + " " + val(metric, w[metric]) : ""}</span></span><span class="n">${w.fat ? fmt(w.fat, 1) + "% fat" : ""}</span></button>`).join("")}</section>` : ""}</div>`;
+  },
+  move() {
+    const wk = weekOf(today()), list = Object.values(days).sort((a, b) => b.date < a.date ? -1 : 1).flatMap(d => (d.workouts || []).map(w => [w, d.date]));
+    const mins = wk.reduce((s, k) => s + day(k).workouts.reduce((n, w) => n + (+w.minutes || 0), 0), 0), str = wk.reduce((s, k) => s + (day(k).workouts.some(w => w.kind === "Strength") ? 1 : 0), 0);
+    return `<header><div class="wrap">${top("Workouts")}<p class="big">${fmt(mins)}<small>minutes this week</small></p><p class="mute">Goal ${fmt(settings.minutes)} minutes. Strength days: ${str} of ${settings.strength}</p><div style="height:22px"></div></div></header>${warn()}<div class="wrap">
+    <div class="quick" style="grid-template-columns:1fr"><button data-go="workout">Add workout</button></div>
+    <section><h2>Minutes each day</h2><p class="tip mute" id="tip">Touch a bar to see the day.</p><svg class="chart" id="bars" role="img" aria-label="Workout minutes each day this week. All workouts are listed below."></svg></section>
+    <section><h2>All workouts</h2>${list.slice(0, 80).map(([w, d]) => moveRow(w, d)).join("") || `<p class="mute">Your workouts will show here.</p>`}</section></div>`;
+  },
+  food() {
+    return `<header><div class="wrap">${top("Food, " + niceDate(date).replace(/^(Today|Yesterday)$/, m => m.toLowerCase()), dayNav())}${macroHead()}<div style="height:22px"></div></div></header>${warn()}<div class="wrap">
+    <div class="quick" style="grid-template-columns:1fr"><button data-go="food">Add food</button></div>
+    ${MEALS.map(m => { const f = day(date).food.filter(x => x.meal === m); return f.length ? `<section><div class="head" style="margin:0"><h2>${m}</h2><b>${fmt(f.reduce((s, x) => s + (+x.calories || 0), 0))}</b></div>${f.map(x => `<button class="item" data-go="food" data-id="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="mute small">Protein ${fmt(+x.protein || 0)}, carbs ${fmt(+x.carbs || 0)}, fat ${fmt(+x.fat || 0)} g</span></span><span class="n">${fmt(+x.calories || 0)}</span></button>`).join("")}</section>` : ""; }).join("") || `<section><p class="mute">Nothing logged for this day.</p></section>`}
+    <section><h2>Calories, last 7 days</h2><p class="tip mute" id="tip">Touch a bar to see the day.</p><svg class="chart" id="bars" role="img" aria-label="Calories eaten on each of the last 7 days"></svg></section></div>`;
+  }
+};
+function charts() {
+  const tip = $("tip");
+  if ($("line")) {
+    const pts = allWeights().map(fill).filter(w => w[metric] != null && (!range || w.t > Date.now() - range * DAY)).map(w => ({ t: w.t, v: METRICS[metric].mass ? massNum(w[metric]) : w[metric] }));
+    if (pts.length) lineChart($("line"), pts, v => METRICS[metric].mass ? fmt(v, 1) + " " + settings.unit : val(metric, v), tip); else { $("line").style.height = 0; tip.textContent = "Nothing in this time range. Try All."; }
+  }
+  if ($("bars")) {
+    const ks = tab === "move" ? weekOf(today()) : Array.from({ length: 7 }, (_, i) => shift(date, i - 6));
+    barChart($("bars"), ks.map(k => ({ x: dateOf(k).toLocaleDateString([], { weekday: "short" }), full: niceDate(k), now: k === today(), v: tab === "move" ? day(k).workouts.reduce((n, w) => n + (+w.minutes || 0), 0) : Math.round(total(k).calories) })), tab === "food" ? settings.calories : 0, v => fmt(v) + (tab === "move" ? " minutes" : " calories"), tip);
+  }
+}
+function draw() {
+  $("tabs").innerHTML = Object.entries(TABS).map(([k, [n, p]]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${n}</button>`).join("");
+  if (!ready) { $("view").innerHTML = `<header><div class="wrap"><div class="top"><h1>Daily Tracker</h1></div><p class="mute">${trouble ? "Not open yet." : "Opening your diary…"}</p></div></header>${warn()}`; return; }
+  $("view").innerHTML = VIEWS[tab](); charts();
+}
+let width = innerWidth; addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; if (ready) charts(); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden || shownToday === today()) return; if (date === shownToday) date = today(); shownToday = today(); draw(); });
+
+/* ---------- Sheets (forms) ---------- */
+const dlg = $("dlg");
+const field = (id, label, value = "", type = "num", extra = "") => `<label>${label}<input id="${id}" value="${esc(value)}" ${type === "num" ? 'inputmode="decimal" autocomplete="off"' : `type="${type}"`} ${extra}></label>`;
+const pick = (id, label, opts, v) => `<label>${label}<select id="${id}">${opts.map(o => { const [a, b] = [].concat(o, o); return `<option value="${esc(a)}" ${a === v ? "selected" : ""}>${esc(b)}</option>`; }).join("")}</select></label>`;
+const acts = (editing, label = "Save") => `<p class="note warn" id="err" role="alert" hidden></p><button class="main full" data-act="save">${label}</button>${editing ? `<button class="full bad" data-act="remove">Delete</button>` : ""}`;
+const err = t => { const e = $("err"); e.textContent = t; e.hidden = !t; if (t) e.scrollIntoView({ block: "nearest" }); };
+const localTime = t => { const d = new Date(t); return `${keyOf(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const vals = () => Object.fromEntries([...dlg.querySelectorAll("input,select,textarea")].filter(e => e.id && e.type !== "file").map(e => [e.id, e.type === "checkbox" ? e.checked : e.value]));
+const addTo = (d, list, x) => save.day(d, o => { o[list] = [...o[list].filter(y => y.id !== x.id), x]; });
+const dropFrom = (d, list, id) => save.day(d, o => { o[list] = o[list].filter(y => y.id !== id); });
+async function remove(d, list, x) { if (await commit(() => dropFrom(d, list, x.id))) { close(); toast("Deleted", () => addTo(d, list, x)); } }
+
+const SHEETS = {
+  weigh: { title: "Weigh in", html: () => `<button class="main full" data-go="scale">Read my scale</button><button class="full" data-go="weight">Type a weight</button>` },
+  weight: {
+    title: a => a.id ? "Edit weigh-in" : "Type a weight",
+    html(a) { const w = a.id && day(a.date).weights.find(x => x.id === a.id) || {}; a.old = w.id ? w : null;
+      return `${field("wWeight", `Weight in ${settings.unit === "kg" ? "kilograms" : "pounds"}`, w.kg ? massNum(w.kg).toFixed(1) : "")}${field("wFat", "Body fat % (optional)", w.fat ?? "")}${field("wWhen", w.id ? "When" : "When (leave blank for now)", w.id ? localTime(w.t) : "", "datetime-local")}${acts(w.id)}`; },
+    async save(v, a) {
+      const n = num(v.wWeight), kg = settings.unit === "kg" ? n : n * LB, t = v.wWhen ? new Date(v.wWhen).getTime() : Date.now(), fat = v.wFat.trim() ? num(v.wFat) : null, o = a.old;
+      if (!(kg >= 20 && kg <= 300)) return err("Type your weight as a number, such as 140.5.");
+      if (v.wFat.trim() && !(fat >= 3 && fat <= 70)) return err("Body fat should be between 3 and 70, or blank.");
+      if (!(t <= Date.now() + 6e4)) return err("Pick a time that isn't in the future.");
+      const same = o && Math.abs(massNum(o.kg) - n) < .051, x = { ...(same ? o : {}), id: o?.id || uid(), t: o && v.wWhen === localTime(o.t) ? o.t : t, kg: same ? o.kg : kg }; delete x.date;
+      if (fat) x.fat = fat; else delete x.fat;
+      const k = keyOf(new Date(x.t));
+      if (await commit(async () => { await addTo(k, "weights", x); if (o && k !== a.date) await dropFrom(a.date, "weights", o.id); }, "Weight saved")) close();
+    },
+    remove: a => remove(a.date, "weights", a.old)
+  },
+  habit: {
+    title: a => HABITS[a.h].name,
+    html: a => (HABITS[a.h].max === 5 ? `<p class="mute">1 is worn out, 5 is full of energy.</p><div class="chips">${[1, 2, 3, 4, 5].map(n => `<button data-energy="${n}" aria-pressed="${day(date).habits[a.h] === n}" style="flex:1">${n}</button>`).join("")}</div>` : field("hVal", `${niceDate(date)}, in ${HABITS[a.h].unit}`, day(date).habits[a.h] ?? "") + acts()),
+    async save(v, a) { const n = num(v.hVal); if (v.hVal.trim() && !(n >= 0 && n <= HABITS[a.h].max)) return err("That number doesn't look right."); const d = date; if (await commit(() => save.day(d, o => { if (n == null) delete o.habits[a.h]; else o.habits[a.h] = n; }), "Saved")) close(); }
+  },
+  food: {
+    title: a => a.id ? "Edit food" : "Add food",
+    html(a) { const h = new Date().getHours(), f = a.id && day(date).food.find(x => x.id === a.id) || { meal: h < 11 ? "Breakfast" : h < 15 ? "Lunch" : h < 17 ? "Snack" : "Dinner" }; a.old = f.id ? f : null; a.date = date;
+      return `${f.id ? "" : `<div id="recent"></div>`}<label>What did you eat?<textarea id="fName" rows="2" placeholder="Such as 2 scrambled eggs and a slice of toast">${esc(f.name)}</textarea></label>
+      ${sampleFn ? `<button data-act="estimate" class="full">Ask Claude to estimate the macros</button>` : ""}<p class="note" id="est" role="status" hidden></p>
+      <div class="three">${MACROS.map(([k, n]) => field("f_" + k, n + " g", f[k] ?? "")).join("")}</div>${field("f_calories", "Calories (blank: worked out from the macros)", f.calories ?? "")}${pick("fMeal", "Meal", MEALS, f.meal)}${acts(f.id)}`; },
+    open(a) { if (!a.old) { const list = () => { const q = $("fName").value.trim().toLowerCase(), seen = new Map(); for (const d of Object.values(days).sort((x, y) => x.date < y.date ? 1 : -1)) for (const f of (d.food || []).slice().reverse()) { const k = f.name.toLowerCase(); if (!seen.has(k) && k.includes(q)) seen.set(k, f); }
+      a.recent = [...seen.values()].slice(0, 8); $("recent").innerHTML = a.recent.length ? `<p class="small mute" style="margin-bottom:6px">Eaten before. Tap to fill it in.</p><div class="chips">${a.recent.map((f, i) => `<button data-recent="${i}">${esc(f.name.length > 40 ? f.name.slice(0, 38) + "…" : f.name)}</button>`).join("")}</div>` : ""; }; list(); $("fName").oninput = list; } },
+    async save(v, a) {
+      const name = v.fName.trim(), m = {}; if (!name) return err("Say what you ate first.");
+      for (const k of ["protein", "carbs", "fat", "calories"]) { const s = v["f_" + k].trim(); m[k] = s ? num(s) : null; if (s && !(m[k] >= 0 && m[k] < 10000)) return err("Macros and calories need to be plain numbers."); }
+      if (m.calories == null && m.protein == null && m.carbs == null && m.fat == null) return err("Add at least the calories or one macro.");
+      const calories = m.calories ?? Math.round((m.protein || 0) * 4 + (m.carbs || 0) * 4 + (m.fat || 0) * 9);
+      if (await commit(() => addTo(a.date, "food", { id: a.old?.id || uid(), name, meal: v.fMeal, protein: m.protein || 0, carbs: m.carbs || 0, fat: m.fat || 0, calories }), "Food saved")) close();
+    },
+    remove: a => remove(a.date, "food", a.old)
+  },
+  workout: {
+    title: a => a.id ? "Edit workout" : "Add workout",
+    html(a) { a.date ||= tab === "today" ? date : today(); const w = a.id && day(a.date).workouts.find(x => x.id === a.id) || a.draft || { kind: "Strength", effort: "Moderate", sets: [] }; a.old = w.id ? w : null;
+      const lastOne = !w.id && !a.draft && Object.values(days).sort((x, y) => x.date < y.date ? 1 : -1).flatMap(d => (d.workouts || []).slice().reverse())[0]; a.last = lastOne;
+      a.sets = (w.sets || []).map(s => ({ ...s })); if (!a.sets.length) a.sets.push({});
+      return `${lastOne ? `<button class="full" data-act="again">Copy my last one: ${esc(lastOne.kind)}, ${fmt(lastOne.minutes || 0)} min</button>` : ""}${pick("wkKind", "Type", KINDS, w.kind)}<div class="two">${field("wkMin", "Minutes", w.minutes ?? "")}${pick("wkEffort", "Effort", ["Easy", "Moderate", "Hard"], w.effort)}</div>
+      <div id="distBox">${field("wkDist", "Distance in miles (optional)", w.distance ?? "")}</div><div id="setBox"><h3>Exercises (optional)</h3><div id="sets" style="display:grid;gap:10px;margin:8px 0"></div><button data-act="moreSets">Add exercise</button></div>
+      <label>Notes (optional)<textarea id="wkNotes" rows="2">${esc(w.notes)}</textarea></label>${field("wkDate", "Day", a.date, "date", `max="${today()}"`)}${acts(w.id)}`; },
+    open(a) { const sync = () => { const k = $("wkKind").value; $("setBox").hidden = k !== "Strength"; $("distBox").hidden = !["Walk", "Run", "Cycling", "Swim"].includes(k); }; $("wkKind").onchange = sync; sync(); drawSets(a); },
+    async save(v, a) {
+      const mins = num(v.wkMin); if (!(mins > 0 && mins <= 1440)) return err("Add how many minutes you did."); if (!v.wkDate || v.wkDate > today()) return err("Pick today or an earlier day.");
+      const w = { id: a.old?.id || uid(), kind: v.wkKind, minutes: mins, effort: v.wkEffort, notes: v.wkNotes.trim(), sets: v.wkKind === "Strength" ? readSets(a).filter(s => s.name) : [] };
+      if (!$("distBox").hidden && num(v.wkDist) > 0) w.distance = num(v.wkDist);
+      if (await commit(async () => { await addTo(v.wkDate, "workouts", w); if (a.old && v.wkDate !== a.date) await dropFrom(a.date, "workouts", w.id); }, "Workout saved")) close();
+    },
+    remove: a => remove(a.date, "workouts", a.old)
+  },
+  scale: {
+    title: "Read my scale",
+    html: () => `${navigator.bluetooth ? `<p>Press Connect, then step on the scale so its screen lights up. Pick <b>SWAN</b> when it appears, then stand still, barefoot.</p>${profile() ? "" : `<p class="note">Add your height, age and sex in settings first. The scale may need them for body fat.</p>`}<button class="main full" id="bt" data-act="connect">Connect to scale</button><button class="full" id="btAll" data-act="connectAll">Scale not in the list? Show all devices</button>` : `<p class="note">This browser can't use Bluetooth. Type your weight, or paste a report from the Scale Reader below.</p><button class="full" data-go="weight">Type a weight</button>`}
+      <p id="btText" role="status" style="font-weight:600"></p><p class="live" id="btLive"></p><p class="note warn" id="err" role="alert" hidden></p><div id="found" style="display:grid;gap:10px"></div><button class="full" id="copyLog" data-act="copyLog" hidden>Copy report</button><p class="small mute">Version ${VERSION}<span id="count"></span></p>
+      <label>Paste a Scale Reader report<textarea id="report" rows="3" placeholder="Press Copy report in the Scale Reader, then paste here"></textarea></label><button class="full" data-act="readReport">Read the report</button>`
+  },
+  settings: {
+    title: "Goals and settings",
+    html: () => `<p class="mute small">Daily goals start as guesses for keeping your weight steady. Change them to suit you, or to match advice from your doctor or dietitian.</p>
+      <h3>Daily food goals</h3><div class="two">${field("sCal", "Calories", settings.calories)}${MACROS.map(([k, n]) => field("s_" + k, n + " g", settings[k])).join("")}</div>
+      <h3>Weekly workout goals</h3><div class="two">${field("sMin", "Minutes", settings.minutes)}${field("sStr", "Strength days", settings.strength)}</div>
+      <h3>About you</h3><p class="mute small">Used for BMI and estimates, and sent to your scale if it asks for them.</p><div class="two">${field("sFeet", "Height, feet", settings.feet)}${field("sInches", "and inches", settings.inches)}${field("sAge", "Age", settings.age)}${pick("sSex", "Sex used by scale", [["", "Choose"], ["f", "Female"], ["m", "Male"]], settings.sex)}</div>${pick("sUnit", "Show weight in", [["lb", "Pounds"], ["kg", "Kilograms"]], settings.unit)}
+      ${field("sDay1", "Day 1 of your tracking (optional)", settings.day1, "date", `max="${today()}"`)}
+      <h3>Daily check</h3><div>${Object.entries(HABITS).map(([k, h]) => `<label class="check"><input type="checkbox" id="h_${k}" ${settings.habits.includes(k) ? "checked" : ""}>${h.name}</label>`).join("")}</div>${acts()}
+      <h3>Your data</h3><p class="mute small">${self.claude?.use ? "Your entries are saved to your Claude account and aren't visible to anyone else, even if you share this page." : "Your entries are saved only in this browser. Clearing its data erases them, so save a copy now and then."}</p>${downloads || !self.claude?.use ? `<button class="full" data-act="export">Save a copy of everything</button>` : ""}<label>Bring in a saved copy<input type="file" id="import" accept=".json,application/json"></label>`,
+    open() { $("import").onchange = importFile; },
+    async save(v) {
+      const s = { ...settings, unit: v.sUnit, feet: v.sFeet.trim(), inches: v.sInches.trim(), age: v.sAge.trim(), sex: v.sSex, day1: v.sDay1, habits: Object.keys(HABITS).filter(k => v["h_" + k]), checked: true };
+      for (const [k, id, lo, hi] of [["calories", "sCal", 800, 8000], ["protein", "s_protein", 1, 600], ["carbs", "s_carbs", 1, 1000], ["fat", "s_fat", 1, 400], ["minutes", "sMin", 0, 5000], ["strength", "sStr", 0, 7]]) { s[k] = num(v[id]); if (!(s[k] >= lo && s[k] <= hi)) return err(`Check the ${k} goal. It should be between ${fmt(lo)} and ${fmt(hi)}.`); }
+      const h = (num(s.feet) || 0) * 12 + (num(s.inches) || 0); if ((s.feet || s.inches) && !(h >= 36 && h <= 90)) return err("Check your height in feet and inches.");
+      if (s.age && !(num(s.age) >= 10 && num(s.age) <= 110)) return err("Check your age.");
+      if (await commit(() => save.settings(s), "Saved")) close();
+    }
+  }
+};
+function show(kind, args = {}, was) {
+  if (!ready || !save) return toast("Your diary isn't open yet.");
+  if (sheet?.kind === "scale" && kind !== "scale") stopScale();
+  const s = SHEETS[kind], t = typeof s.title === "function" ? s.title(args) : s.title; sheet = { kind, args };
+  dlg.innerHTML = `<div class="sheet"><div class="head"><h2 id="dlgTitle">${esc(t)}</h2><button data-act="close">Close</button></div>${s.html(args)}</div>`;
+  if (was) for (const [k, v] of Object.entries(was)) { const e = $(k); if (e) if (e.type === "checkbox") e.checked = v; else e.value = v; }
+  s.open?.(args); if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+}
+function close() { if (dlg.open) dlg.close(); }
+dlg.addEventListener("close", () => { stopScale(); sheet = null; if (!$("toast").hidden) document.body.append($("toast")); });
+dlg.addEventListener("click", e => { if (e.target === dlg) { const v = vals(); if (!Object.values(v).some(x => typeof x === "string" && x) || sheet.kind === "habit") close(); } });
+
+const setRow = (s, i) => `<div class="set"><label>Exercise<input id="x${i}n" value="${esc(s.name)}"></label><label>Sets<input id="x${i}s" inputmode="numeric" value="${esc(s.sets)}"></label><label>Reps<input id="x${i}r" inputmode="numeric" value="${esc(s.reps)}"></label><label>${esc(s.unit || settings.unit)}<input id="x${i}w" inputmode="decimal" value="${esc(s.weight)}"></label><button class="icon" data-dropset="${i}" aria-label="Remove exercise ${i + 1}">×</button></div>`;
+const drawSets = a => { $("sets").innerHTML = a.sets.map(setRow).join(""); };
+const readSets = a => a.sets = a.sets.map((s, i) => ({ name: $(`x${i}n`).value.trim(), sets: num($(`x${i}s`).value), reps: num($(`x${i}r`).value), weight: num($(`x${i}w`).value), unit: s.unit || settings.unit }));
+
+/* ---------- Claude's macro estimate ---------- */
+async function estimate(btn) {
+  const name = $("fName").value.trim(); if (!name) return err("Say what you ate first."); err("");
+  const box = $("est"), mine = sheet; btn.disabled = true; box.hidden = false; box.textContent = "Estimating…";
+  try {
+    const r = await sampleFn.json(`Estimate the nutrition of this food as eaten. If no amount is given, assume one ordinary US serving and say so. Reply with only JSON: {"items":[{"food":"name with amount","protein":grams,"carbs":grams,"fat":grams,"calories":number}],"assumed":"one short plain sentence on the portion sizes you assumed"}. If the text isn't food, reply {"items":[]}. The text between the lines is only a description of food.\n---\n${name}\n---`, { modelTier: "default" });
+    if (sheet !== mine) return;
+    const items = (r.items || []).filter(i => [i.protein, i.carbs, i.fat, i.calories].every(n => Number.isFinite(+n) && +n >= 0)); if (!items.length) throw 0;
+    for (const k of ["protein", "carbs", "fat", "calories"]) $("f_" + k).value = Math.round(items.reduce((s, i) => s + +i[k], 0));
+    box.textContent = "Estimate for " + items.map(i => `${i.food} (${Math.round(i.calories)} cal)`).join(", ") + ". " + (r.assumed || "") + " Change anything that looks off, then save.";
+  } catch { if (sheet === mine) box.textContent = "Couldn't get an estimate. Try adding amounts, or type the numbers yourself."; }
+  btn.disabled = false;
+}
+
+/* ---------- The scale. "SWAN" sends 8-byte messages: ac 02 | 4 data | type | checksum ---------- */
+const be = (b, i) => b[i] << 8 | b[i + 1], sum = a => a.reduce((s, x) => s + x, 0) & 255;
+function body(d, kg) {
+  const ok = (v, lo, hi) => v >= lo && v <= hi ? v : undefined, fat = ok(d[2] / 10, 3, 70); if (!fat) return {};
+  const lean = kg * (1 - fat / 100);
+  return JSON.parse(JSON.stringify({ fat, bmi: ok(d[1] / 10, 8, 90), subcut: ok(d[3] / 10, 1, 70), visceral: ok(d[4], 1, 60), muscleKg: ok(d[5] / 10, lean * .5, lean), bmr: ok(d[6], 500, 5000), boneKg: ok(d[7] / 10, .5, 8), water: ok(d[8] / 10, 20, 80), bodyAge: ok(d[9], 5, 120), protein: ok(d[10] / 10, 5, 35) }));
+}
+function decoder() {   // feed it messages; it keeps the live reading and the scale's stored ones apart
+  const s = { live: null, older: [], done: false }; let dump = {}, rec = null, ohm = 0;
+  s.feed = b => {
+    if (b.length === 20) {
+      if (b[0] === 0xac && b[2] === 0xff) rec = { t: new Date(2000 + b[6], b[7] - 1, b[8], b[9], b[10], b[11]).getTime(), d: { 0: be(b, 12), 1: be(b, 14), 2: be(b, 16), 3: be(b, 18) } };
+      else if (b[0] === 1 && rec) { const { t, d } = rec; rec = null; Object.assign(d, { 4: be(b, 1), 5: be(b, 3), 6: be(b, 5), 7: be(b, 7), 8: be(b, 9), 9: b[11], 10: be(b, 12) }); const kg = d[0] / 10, ohm = be(b, 18); if (kg >= 20 && kg <= 300 && t > 0 && !s.older.some(o => o.t === t)) s.older.push({ t, kg, ...(ohm ? { ohm } : {}), ...body(d, kg) }); return "older"; }
+      return;
+    }
+    if (b.length !== 8 || b[0] !== 0xac || sum(b.slice(2, 7)) !== b[7]) return;
+    const v = be(b, 4);
+    if ((b[6] === 0xce || b[6] === 0xca) && !v) {
+      const kg = be(b, 2) / 10; if (!(kg >= 5 && kg <= 300)) return;
+      if (b[6] === 0xce) { if (!s.live) { s.moving = kg; return "moving"; } return; }
+      if (!s.live || Math.abs(s.live.kg - kg) > .15) { s.live = { kg }; ohm = 0; dump = {}; s.done = false; } return "weight";
+    }
+    if (b[6] !== 0xcb) return;
+    // Connecting after the weight has settled gives no weight message, but the results that follow include the weight.
+    if (b[2] === 0xfd && b[3] === 1 && v) { if (s.live) s.live.ohm = v; else ohm = v; return "measuring"; }
+    if (b[2] === 0xfd && b[3] === 0) return "measuring";
+    if (b[2] === 0xfd && b[3] === 0xff && !s.done && s.live) return "nofeet";
+    if (b[2] === 0xfe && b[3] === 0xfc) { const kg = dump[0] / 10; if (!s.live) { if (!(kg >= 20 && kg <= 300)) { dump = {}; return; } s.live = { kg, ...(ohm ? { ohm } : {}) }; } Object.assign(s.live, body(dump, s.live.kg)); dump = {}; s.done = true; return "done"; }
+    if (b[2] === 0xfe && b[3] <= 10) dump[b[3]] = v;
+  };
+  return s;
+}
+const known = r => allWeights().some(w => Math.abs(w.kg - r.kg) < .15 && Math.abs(w.t - r.t) < 6e4);
+function offer(list, text) {
+  const box = $("found"); if (!box || !sheet) return; list = list.filter(r => !known(r)).sort((a, b) => b.t - a.t); sheet.args.found = list;
+  box.innerHTML = list.length ? `<p>${text}</p>${list.map((r, i) => `<label class="check"><input type="checkbox" id="r${i}" ${r.live ? "checked" : ""}><span>${mass(r.kg)}${r.fat ? ", " + fmt(r.fat, 1) + "% fat" : ""}<span class="mute small" style="display:block">${when(r.t)}</span></span></label>`).join("")}<button class="main full" data-act="addFound">Add the ticked ones</button>` : "";
+}
+// A weigh-in saved without body measurements can be completed from the scale's own memory of it.
+async function complete(list) {
+  let n = 0;
+  for (const r of list) {
+    const w = r.fat && allWeights().find(w => !w.fat && Math.abs(w.kg - r.kg) < .15 && Math.abs(w.t - r.t) < 18e4); if (!w) continue;
+    const { t, live, ...more } = r; if (await commit(() => save.day(w.date, o => { o.weights = o.weights.map(x => x.id === w.id ? { ...more, ...x } : x); }))) n++;
+  }
+  if (n) toast("Filled in missing measurements for " + (n === 1 ? "an earlier weigh-in" : n + " earlier weigh-ins"));
+  return n;
+}
+async function readReport() {
+  err(""); const d = decoder();
+  for (const m of $("report").value.matchAll(/\bin\s+ffb2\s+((?:[0-9a-f]{2}(?:\s+|$))+)/gi)) d.feed(m[1].trim().split(/\s+/).map(x => parseInt(x, 16)));
+  if (!d.live && !d.older.length) { offer([], ""); return err("There's no weigh-in in that text. Copy the whole report from the Scale Reader and paste it again."); }
+  const filled = await complete(d.older), text = $("report").value, clock = c => [...text.matchAll(new RegExp("out\\s+ffb1\\s+ac 02 " + c + " (..) (..) (..)", "gi"))].pop()?.slice(1).map(x => parseInt(x, 16));
+  const D = clock("fd"), T = clock("fc"), at = D && T ? new Date(2000 + D[0], D[1] - 1, D[2], ...T).getTime() : 0, liveAt = at > 0 && at <= Date.now() ? at : Date.now();
+  const match = d.live && d.older.filter(o => Math.abs(o.kg - d.live.kg) < .05).sort((a, b) => b.t - a.t)[0];
+  let list = d.older.map(o => o === match ? { ...o, ...d.live, t: o.t, live: true } : o); if (d.live && !match) list = [{ ...d.live, t: liveAt, live: true }, ...list];
+  offer(list, "Weigh-ins in this report. The newest is ticked. Tick older ones only if they're yours.");
+  if (!sheet.args.found.length && !filled) err("Every weigh-in in that report is already in your diary.");
+}
+const strip = ({ live, ...r }) => ({ id: "s" + r.t.toString(36) + Math.round(r.kg * 10), ...r });
+async function addFound() {
+  const list = sheet.args.found.filter((_, i) => $("r" + i).checked).map(strip); if (!list.length) return err("Tick at least one weigh-in.");
+  if (await commit(async () => { for (const r of list) await addTo(keyOf(new Date(r.t)), "weights", r); }, list.length === 1 ? "Weigh-in added" : list.length + " weigh-ins added")) { close(); tab = "body"; draw(); }
+}
+let scale = null, scaleLog = [];
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join(" ");
+const note = t => { scaleLog.push(((Date.now() - scaleLog.t0) / 1000).toFixed(1) + "s  " + t); if ($("copyLog")) $("copyLog").hidden = false; };
+const why = e => [e?.name, e?.message ?? (typeof e === "object" ? "" : e)].filter(x => x !== undefined && x !== "").join(" ") || String(e);
+const step = (name, job, ms, quiet) => { let t; return Promise.race([Promise.resolve(job), new Promise((_, no) => { t = setTimeout(() => no(new Error("no answer after " + ms / 1000 + "s")), ms); })]).then(v => { if (!quiet) note(name + ": ok"); return v; }, e => { throw new Error(name + ": " + why(e)); }).finally(() => clearTimeout(t)); };
+const toBytes = v => { if (!v) return null; const b = v instanceof ArrayBuffer ? new Uint8Array(v) : v.buffer ? new Uint8Array(v.buffer).slice(v.byteOffset, v.byteOffset + v.byteLength) : Array.isArray(v) ? Uint8Array.from(v) : null; return b?.length ? b : null; };
+async function copyLog(b) {
+  const text = ["Daily Tracker scale report, version " + VERSION, navigator.userAgent, "", ...scaleLog].join("\n");
+  try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { $("report").value = text; $("report").select(); b.textContent = "Couldn't copy. Select the text in the box below and copy it."; }
+}
+function stopScale() { const s = scale; scale = null; s?.off.forEach(f => { try { f(); } catch {} }); try { if (s?.device?.gatt.connected) s.device.gatt.disconnect(); } catch {} }
+async function connect(all) {
+  const say = t => { if ($("btText")) $("btText").textContent = t; }, btn = $("bt"), uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`;
+  err(""); stopScale(); scaleLog = []; scaleLog.t0 = Date.now(); note("looking for " + (all ? "all devices" : "SWAN")); let device;
+  try { device = await navigator.bluetooth.requestDevice({ ...(all ? { acceptAllDevices: true } : { filters: [{ namePrefix: "SWAN" }, { services: [uuid("ffb0")] }] }), optionalServices: [uuid("ffb0")] }); }
+  catch (e) {
+    note("chooser: " + e.name + " " + e.message);
+    if (e.name === "NotFoundError") return say("No scale was picked. Wake the scale and press Connect again.");
+    return err((e.name === "SecurityError" || /policy|disallowed/i.test(e.message) ? "This page isn't allowed to use Bluetooth here. " : "Couldn't look for the scale. Check that Bluetooth is on. ") + "Typing your weight still works. Details: " + e.name + " " + e.message);
+  }
+  const s = scale = { device, d: decoder(), heard: 0, off: [], id: null }, live = () => scale === s && sheet?.kind === "scale";
+  btn.disabled = true; say("Connecting…"); note("device name: " + (device.name || "(none)") + ", id ends " + String(device.id || "?").slice(-6));
+  const store = async () => { const r = s.d.live; if (!r) return; s.when ||= Date.now(); const x = { id: s.id ||= uid(), t: s.when, ...r }; if (await commit(() => addTo(keyOf(new Date(x.t)), "weights", x))) { s.stored = true; return true; } err("Couldn't save. Write the weight down before closing."); };
+  device.addEventListener("gattserverdisconnected", () => { if (scale !== s) return; note("disconnected"); if ($("bt")) $("bt").disabled = false; say(s.stored ? "Saved. The scale has gone to sleep." : "The scale disconnected before a reading came through. Wake it and connect again."); });
+  try {
+    const server = await step("connect", device.gatt.connect(), 20000), svc = await step("find scale service", server.getPrimaryService(uuid("ffb0")), 10000);
+    const out = await step("find ffb1", svc.getCharacteristic(uuid("ffb1")), 8000), inn = await step("find ffb2", svc.getCharacteristic(uuid("ffb2")), 8000);
+    let extra = null; try { extra = await step("find ffb3", svc.getCharacteristic(uuid("ffb3")), 8000); } catch (e) { note(why(e)); }
+    note("ffb1 can: " + ["write", "writeWithoutResponse"].filter(k => out.properties?.[k]).join(", ") + "; has: " + ["writeValue", "writeValueWithoutResponse", "writeValueWithResponse"].filter(k => typeof out[k] === "function").join(", "));
+    const take = async (id, c, e) => {
+      const bytes = toBytes(e?.target?.value) || toBytes(e?.detail?.value) || toBytes(c.value); note(`in  ${id}  ` + (bytes ? hex(bytes) : "(empty)")); s.heard++;
+      if ($("count")) $("count").textContent = `. Signals received: ${s.heard}`;
+      if (id !== "ffb2" || !bytes) return;
+      if (bytes.length === 8 && bytes[0] === 0xac && bytes[1] === 0xff && !s.body) {   // the food scale is also called SWAN, but answers ac ff instead of ac 02
+        note("this is the food scale"); if (!live()) return; stopScale(); if ($("bt")) $("bt").disabled = false; say("That was your food scale.");
+        return err("Your food scale is also called SWAN. Turn it off, step on your body scale to light it up, and press Connect again.");
+      }
+      if (bytes[0] === 0xac && bytes[1] === 2) s.body = true;
+      const what = s.d.feed(bytes); if (["moving", "weight", "measuring", "done"].includes(what)) s.quiet = true; if (what === "measuring") s.hush = true; if (!live()) return;
+      if (what === "moving") { $("btLive").textContent = mass(s.d.moving); say("Stand still…"); }
+      if (what === "weight") { $("btLive").textContent = mass(s.d.live.kg); if (!s.weighed) { s.weighed = true; clearTimeout(s.late); s.late = setTimeout(() => { if (live() && !s.d.done) { note("no body measurements came"); say("Your weight is saved, but the scale didn't send body fat and the rest. Step off, wait until its screen goes dark, then connect and weigh in again."); if ($("bt")) $("bt").disabled = false; } }, 25000); say("Got your weight. Stay on, barefoot, while it reads the rest."); await store(); } }
+      if (what === "nofeet") say("Weight saved, but the scale couldn't read through your feet. Try bare, slightly damp feet next time.");
+      if (what === "measuring" && !s.weighed && !s.late) { say("Your scale is already measuring. Stay on, barefoot."); s.late = setTimeout(() => { if (live() && !s.d.done && !s.weighed) { note("connected after the weight, nothing followed"); say("Connected a little too late to catch your weight. Step off, wait until the screen goes dark, press Connect, then step on."); if ($("bt")) $("bt").disabled = false; } }, 20000); }
+      if (what === "done") { s.weighed = true; $("btLive").textContent = mass(s.d.live.kg); say("Saving…"); if (await store() && live()) say(`Saved with ${Object.keys(s.d.live).length} measurements. You can step off.`); }
+      if (what === "older") { clearTimeout(s.wait); s.wait = setTimeout(async () => { await complete(s.d.older); if (live()) offer(s.d.older.filter(o => !(s.d.live && Math.abs(o.kg - s.d.live.kg) < .15 && Math.abs(o.t - s.when) < 3e5)), "The scale also remembers these. Tick only the ones that are yours."); }, 800); }
+    };
+    // The scale answers on both ffb2 and ffb3, and the reader that worked listened to both.
+    const listen = async () => { for (const [id, c] of [["ffb3", extra], ["ffb2", inn]]) if (c) try { await step("listen to " + id, c.startNotifications(), 6000); } catch (e) { note(why(e)); if (id === "ffb2") s.deaf = e; } };
+    for (const [id, c] of [["ffb3", extra], ["ffb2", inn]]) if (c) { const h = e => { take(id, c, e).catch(x => note("reading problem: " + why(x))); }; c.addEventListener("characteristicvaluechanged", h); s.off.push(() => c.removeEventListener?.("characteristicvaluechanged", h)); }
+    await listen();
+    // Some iPhone browsers offer a write method that never answers, so try each in turn and keep the one that works.
+    const ways = ["writeValueWithoutResponse", "writeValue"].filter(k => typeof out[k] === "function"); let way = 0;
+    const cmd = async (...a) => {
+      if (s.hush || s.quiet && a[0] !== 0xfd && a[0] !== 0xfc) return;
+      const t = [...a, 0xcc], m = Uint8Array.from([0xac, 2, ...t, sum(t)]); note("out ffb1  " + (a[0] === 0xfb ? "(your details, hidden)" : hex(m)));
+      for (let tries = 0; tries < ways.length; tries++) { try { await step(ways[way], out[ways[way]](m), 1500, true); break; } catch (e) { note(why(e)); way = (way + 1) % ways.length; } }
+      await new Promise(r => setTimeout(r, 150));
+    };
+    const n = new Date(), p = profile(), who = async () => { if (p) await cmd(0xfb, p.male ? 1 : 2, p.age, Math.round(p.cm)); }, unit = () => cmd(0xfe, 6, settings.unit === "kg" ? 0 : 1, 0);
+    await cmd(0xf7, 0, 0, 0); await cmd(0xfa, 0, 0, 0);
+    await cmd(0xfd, n.getFullYear() - 2000, n.getMonth() + 1, n.getDate()); await cmd(0xfc, n.getHours(), n.getMinutes(), n.getSeconds()); await unit();
+    if (live() && !s.weighed) say("Connected. Step on barefoot and stand still.");
+    // Messages sent while someone is on the scale seem to make it skip the body measurements, so stop at the first weight signal.
+    for (let i = 1; i <= 45 && live() && !s.quiet && device.gatt.connected !== false; i++) {
+      await new Promise(r => setTimeout(r, 2000)); if (!live() || s.quiet || device.gatt.connected === false) break;
+      if (!s.heard && (i === 2 || i === 6)) { note("nothing heard, listening again"); await listen(); }
+      if (!s.weighed && i % 4 === 0) { await cmd(0xfa, 1, 0, 0); await who(); }
+      if (!s.weighed && i === 12) err("Still connected, but no weight has come through. Press Copy report and send it to Claude.");
+      await unit();
+    }
+  } catch (e) { note("failed: " + why(e)); if (scale !== s) return; if (s.stored) return; stopScale(); if ($("bt")) $("bt").disabled = false; say("Not connected."); err(/find scale service/.test(why(e)) ? "That device isn't a scale this app can read. Press Connect and pick a different one." : "Couldn't connect. Wake the scale and try again. Details: " + why(e)); }
+}
+
+/* ---------- Copies ---------- */
+async function exportAll() {
+  const text = JSON.stringify({ app: "daily-tracker", version: 1, saved: new Date().toISOString(), settings, days }, null, 1), name = `daily-tracker-${today()}.json`;
+  try { if (downloads) await downloads.save({ filename: name, data: new Blob([text], { type: "application/json" }) }); else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } } catch { toast("The copy wasn't saved."); }
+}
+async function importFile(e) {
+  try {
+    const o = JSON.parse(await e.target.files[0].text()); if (o.app !== "daily-tracker") throw 0;
+    const list = Object.entries(o.days || {}).filter(([k]) => /^\d{4}-\d\d-\d\d$/.test(k)); toast("Bringing in " + list.length + " days…");
+    if (await commit(async () => { for (const [k, d] of list) await save.day(k, x => { for (const l of ["food", "workouts", "weights"]) x[l] = [...x[l], ...(Array.isArray(d[l]) ? d[l] : []).filter(y => y && y.id && !x[l].some(z => z.id === y.id))]; x.habits = { ...d.habits, ...x.habits }; }); })) { close(); toast(list.length + " days brought in. Nothing you had was replaced."); }
+  } catch { err("That file isn't a saved copy from this tracker."); }
+}
+
+/* ---------- Taps ---------- */
+document.addEventListener("change", e => { if (e.target.id === "metric") { metric = e.target.value; draw(); } });
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.tab) { tab = d.tab; if (tab !== "food" && tab !== "today") date = today(); draw(); scrollTo(0, 0); }
+  else if (d.go) show(d.go, { id: d.id, date: d.date, h: d.h });
+  else if (d.day) { const n = shift(date, +d.day); if (n <= today()) { date = n; draw(); } }
+  else if (d.range) { range = +d.range; draw(); }
+  else if (d.step) { const k = date; commit(() => save.day(k, o => { o.habits[d.h] = Math.max(0, (o.habits[d.h] || 0) + +d.step); })); }
+  else if (d.energy) { const k = date, h = sheet.args.h; if (await commit(() => save.day(k, o => { o.habits[h] = +d.energy; }), "Saved")) close(); }
+  else if (d.recent) { const f = sheet.args.recent[d.recent]; $("fName").value = f.name; for (const k of ["protein", "carbs", "fat", "calories"]) $("f_" + k).value = f[k] ?? ""; }
+  else if (d.dropset) { readSets(sheet.args); sheet.args.sets.splice(+d.dropset, 1); drawSets(sheet.args); }
+  else if (d.act) {
+    const a = sheet?.args;
+    if (d.act === "close") close();
+    if (d.act === "save") { b.disabled = true; try { err(""); await SHEETS[sheet.kind].save(vals(), a); } finally { b.disabled = false; } }
+    if (d.act === "remove") SHEETS[sheet.kind].remove(a);
+    if (d.act === "estimate") estimate(b);
+    if (d.act === "connect") connect();
+    if (d.act === "connectAll") connect(true);
+    if (d.act === "copyLog") copyLog(b);
+    if (d.act === "readReport") readReport();
+    if (d.act === "addFound") addFound();
+    if (d.act === "export") exportAll();
+    if (d.act === "moreSets") { readSets(a); a.sets.push({}); drawSets(a); }
+    if (d.act === "again") { const { id, ...draft } = a.last; show("workout", { date: a.date, draft }); }
+  }
+});
+
+/* ---------- Start. A new version of the page keeps the open form. ---------- */
+let kept = null;
+self.claude?.hot?.snapshot?.(() => { const s = sheet && sheet.kind !== "scale" ? { kind: sheet.kind, args: { id: sheet.args.id, date: sheet.args.date, h: sheet.args.h, draft: sheet.kind === "workout" ? { sets: readSets(sheet.args) } : undefined }, vals: vals() } : null; return { tab, date, range, metric, s }; });
+const start = s => { if (s?.tab) { ({ tab, date, range, metric } = s); kept = s.s; } self.claude?.use ? openCloud().catch(() => { trouble = "Your diary couldn't be opened. Close this page and open it again."; draw(); }) : openLocal(); if (kept) { const t = setInterval(() => { if (ready) { clearInterval(t); show(kept.kind, kept.args, kept.vals); } }, 200); } };
+self.claude?.hot?.ready ? claude.hot.ready(start) : start(self.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
