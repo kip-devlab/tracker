@@ -72,6 +72,7 @@ svg.chart text{fill:var(--mute);font-size:13px;font-family:inherit}svg.chart .la
 .tip{min-height:1.5em;font-size:.94rem}
 #toast{position:fixed;inset:auto 16px calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:9;min-height:48px}
 #toast button{background:none;color:inherit;text-decoration:underline}
+a.send{display:block;text-align:center;background:var(--gold);color:#2a0d1c;font-weight:700;border-radius:12px;padding:14px 16px;text-decoration:none}
 .live{font-size:3rem;font-weight:800;line-height:1.1}
 @media(max-width:380px){.set{grid-template-columns:repeat(3,minmax(0,1fr))}.set label:first-child{grid-column:1/3}.set button{grid-row:1;grid-column:3;justify-self:end}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -86,7 +87,7 @@ svg.chart text{fill:var(--mute);font-size:13px;font-family:inherit}svg.chart .la
 {
 "use strict";
 const $ = id => document.getElementById(id);
-const LB = 0.45359237, DAY = 864e5;
+const VERSION = "8", LB = 0.45359237, DAY = 864e5;
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
 const pad = n => String(n).padStart(2, "0");
@@ -114,6 +115,7 @@ const METRICS = {
   kg: { name: "Weight", mass: 1 }, bmi: { name: "BMI", d: 1 }, fat: { name: "Body fat", u: "%", d: 1 }, leanKg: { name: "Fat-free weight", mass: 1 },
   muscleKg: { name: "Muscle mass", mass: 1 }, skelKg: { name: "Skeletal muscles", mass: 1, est: 1 }, subcut: { name: "Subcutaneous fat", u: "%", d: 1 },
   visceral: { name: "Visceral fat", d: 0 }, water: { name: "Body water", u: "%", d: 1 }, boneKg: { name: "Bone mass", mass: 1 },
+  estFat: { name: "Body fat", u: "%", d: 1, est: 1 }, estLean: { name: "Fat-free weight", mass: 1, est: 1 }, estWater: { name: "Body water", u: "%", d: 1, est: 1 },
   bodyAge: { name: "Metabolic age", d: 0 }, protein: { name: "Protein", u: "%", d: 1 }, bmr: { name: "Resting calories", d: 0 }
 };
 const KINDS = ["Strength", "Walk", "Run", "Cycling", "Yoga", "Swim", "Other"];
@@ -191,6 +193,10 @@ function fill(w) {   // numbers worked out from what the scale sent
   const r = { ...w }, c = cm(), p = profile();
   if (!r.bmi && c) r.bmi = r.kg / (c / 100) ** 2;
   if (r.fat) r.leanKg = r.kg * (1 - r.fat / 100);
+  if (!r.fat && p && p.age >= 18 && r.ohm >= 200 && r.ohm <= 1200) {   // Sun 2003, only when the scale sent no body fat
+    const q = p.cm * p.cm / r.ohm, lean = p.male ? -10.68 + .65 * q + .26 * r.kg + .02 * r.ohm : -9.53 + .69 * q + .17 * r.kg + .02 * r.ohm, fat = (1 - lean / r.kg) * 100;
+    if (fat >= 3 && fat <= 70) Object.assign(r, { estFat: fat, estLean: lean, estWater: (p.male ? 1.20 + .45 * q + .18 * r.kg : 3.75 + .45 * q + .11 * r.kg) / r.kg * 100 });
+  }
   if (p && p.age >= 18 && r.ohm >= 200 && r.ohm <= 1200) r.skelKg = 0.401 * p.cm * p.cm / r.ohm + (p.male ? 3.825 : 0) - 0.071 * p.age + 5.102;   // Janssen 2000
   return r;
 }
@@ -256,15 +262,15 @@ const VIEWS = {
   body() {
     const all = allWeights().map(fill), last = all[all.length - 1], prev = all[all.length - 2], c = cm();
     const diff = last && prev ? massNum(last.kg) - massNum(prev.kg) : null;
-    const have = Object.keys(METRICS).filter(k => all.some(w => w[k] != null)); if (!have.includes(metric)) metric = "kg";
+    const have = Object.keys(METRICS).filter(k => k.startsWith("est") ? last && last[k] != null : all.some(w => w[k] != null)); if (!have.includes(metric)) metric = "kg";
     const latest = k => { for (let i = all.length - 1; i >= 0; i--) if (all[i][k] != null) return all[i]; };
     return `<header><div class="wrap">${top("Body")}${last ? `<p class="big">${fmt(massNum(last.kg), 1)}<small>${settings.unit}</small></p><p class="mute">${when(last.t)}${diff == null ? "" : ". " + (Math.abs(diff) < .05 ? "Same as" : fmt(Math.abs(diff), 1) + " " + settings.unit + (diff < 0 ? " less than" : " more than")) + " last time"}</p>` : `<p class="big" style="font-size:2.4rem">No weigh-in yet</p><p class="mute">Your first one starts the trend.</p>`}<div style="height:22px"></div></div></header>${warn()}<div class="wrap">
     <div class="quick" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-go="scale">Read my scale</button><button data-go="weight">Type a weight</button></div>
-    ${last ? `<section><div class="head"><h2>Trend</h2><select id="metric" aria-label="Measurement" style="width:auto;margin:0">${have.map(k => `<option value="${k}" ${k === metric ? "selected" : ""}>${METRICS[k].name}</option>`).join("")}</select></div>
+    ${last ? `<section><div class="head"><h2>Trend</h2><select id="metric" aria-label="Measurement" style="width:auto;margin:0">${have.map(k => `<option value="${k}" ${k === metric ? "selected" : ""}>${METRICS[k].name}${METRICS[k].est ? " (estimate)" : ""}</option>`).join("")}</select></div>
     <div class="chips" role="group" aria-label="Time range">${[[30, "30 days"], [90, "90 days"], [0, "All"]].map(([n, t]) => `<button data-range="${n}" aria-pressed="${n === range}">${t}</button>`).join("")}</div>
     <p class="tip mute" id="tip" style="margin-top:10px">Touch the chart to see a date.</p><svg class="chart" id="line" tabindex="0" role="img" aria-label="${METRICS[metric].name} over time. All values are in the history below."></svg></section>
     <section><h2 style="margin-bottom:8px">Latest measurements</h2><div class="grid">${have.map(k => { const w = latest(k); return `<div><span class="small mute">${METRICS[k].name}${METRICS[k].est ? " (estimate)" : ""}</span><b>${val(k, w[k])}</b>${w !== last ? `<span class="small mute">${when(w.t)}</span>` : ""}</div>`; }).join("")}${c ? `<div><span class="small mute">Standard weight</span><b>${fmt(massNum(18.5 * (c / 100) ** 2))}–${fmt(massNum(24.9 * (c / 100) ** 2))} ${settings.unit}</b><span class="small mute">BMI 18.5 to 24.9</span></div>` : ""}</div>
-    <p class="small mute" style="margin-top:12px">Home scales estimate everything except weight, so watch the trend more than any single number.</p></section>
+    <p class="small mute" style="margin-top:12px">Home scales estimate everything except weight, so watch the trend more than any single number.${last.estFat ? " Your last weigh-in came without body fat, so the ones marked estimate are from a published formula. They can differ from the scale's own numbers by several points, so don't compare the two." : ""}</p></section>
     <section><h2>History</h2>${all.slice().reverse().slice(0, 60).map(w => `<button class="item" data-go="weight" data-id="${esc(w.id)}" data-date="${w.date}"><span><b>${mass(w.kg)}</b><span class="mute small">${when(w.t)}${metric !== "kg" && w[metric] != null ? ". " + METRICS[metric].name + " " + val(metric, w[metric]) : ""}</span></span><span class="n">${w.fat ? fmt(w.fat, 1) + "% fat" : ""}</span></button>`).join("")}</section>` : ""}</div>`;
   },
   move() {
@@ -318,7 +324,8 @@ const SHEETS = {
   weight: {
     title: a => a.id ? "Edit weigh-in" : "Type a weight",
     html(a) { const w = a.id && day(a.date).weights.find(x => x.id === a.id) || {}; a.old = w.id ? w : null;
-      return `${field("wWeight", `Weight in ${settings.unit === "kg" ? "kilograms" : "pounds"}`, w.kg ? massNum(w.kg).toFixed(1) : "")}${field("wFat", "Body fat % (optional)", w.fat ?? "")}${field("wWhen", w.id ? "When" : "When (leave blank for now)", w.id ? localTime(w.t) : "", "datetime-local")}${acts(w.id)}`; },
+      return `${field("wWeight", `Weight in ${settings.unit === "kg" ? "kilograms" : "pounds"}`, w.kg ? massNum(w.kg).toFixed(1) : "")}${field("wFat", "Body fat % (optional)", w.fat ?? "")}${field("wWhen", w.id ? "When" : "When (leave blank for now)", w.id ? localTime(w.t) : "", "datetime-local")}<div id="send"></div>${acts(w.id)}`; },
+    open(a) { if (a.old) showSend(a.old); },
     async save(v, a) {
       const n = num(v.wWeight), kg = settings.unit === "kg" ? n : n * LB, t = v.wWhen ? new Date(v.wWhen).getTime() : Date.now(), fat = v.wFat.trim() ? num(v.wFat) : null, o = a.old;
       if (!(kg >= 20 && kg <= 300)) return err("Type your weight as a number, such as 140.5.");
@@ -372,8 +379,9 @@ const SHEETS = {
   },
   scale: {
     title: "Read my scale",
-    html: () => `${navigator.bluetooth ? `<p>Tap the scale with your foot to wake it, then press Connect and pick <b>SWAN</b>.</p>${profile() ? "" : `<p class="note">Add your height, age and sex in settings first. The scale may need them for body fat.</p>`}<button class="main full" id="bt" data-act="connect">Connect to scale</button>` : `<p class="note">This browser can't use Bluetooth. Type your weight, or paste a report from the Scale Reader below.</p><button class="full" data-go="weight">Type a weight</button>`}
-      <p id="btText" role="status" style="font-weight:600"></p><p class="live" id="btLive"></p><p class="note warn" id="err" role="alert" hidden></p><div id="found" style="display:grid;gap:10px"></div><button class="full" id="copyLog" data-act="copyLog" hidden>Copy report</button>
+    open() { $("report").onpaste = () => setTimeout(readReport, 50); },
+    html: () => `${navigator.bluetooth ? `<p>Press Connect, then step on the scale so its screen lights up. Pick <b>SWAN</b> when it appears, then stand still, barefoot.</p>${profile() ? "" : `<p class="note">Your scale needs your height, age and sex to work out body fat. <button data-go="settings" class="main" style="display:block;margin-top:8px">Add them first</button></p>`}<button class="main full" id="bt" data-act="connect">Connect to scale</button><button class="full" id="btAll" data-act="connectAll">Scale not in the list? Show all devices</button>` : `<p class="note">This browser can't use Bluetooth. Type your weight, or paste a report from the Scale Reader below.</p><button class="full" data-go="weight">Type a weight</button>`}
+      <p id="btText" role="status" style="font-weight:600"></p><p class="live" id="btLive"></p><div id="send"></div><p class="note warn" id="err" role="alert" hidden></p><div id="found" style="display:grid;gap:10px"></div><button class="full" id="copyLog" data-act="copyLog" hidden>Copy report</button><p class="small mute">Version ${VERSION}<span id="count"></span></p>
       <label>Paste a Scale Reader report<textarea id="report" rows="3" placeholder="Press Copy report in the Scale Reader, then paste here"></textarea></label><button class="full" data-act="readReport">Read the report</button>`
   },
   settings: {
@@ -381,9 +389,12 @@ const SHEETS = {
     html: () => `<p class="mute small">Daily goals start as guesses for keeping your weight steady. Change them to suit you, or to match advice from your doctor or dietitian.</p>
       <h3>Daily food goals</h3><div class="two">${field("sCal", "Calories", settings.calories)}${MACROS.map(([k, n]) => field("s_" + k, n + " g", settings[k])).join("")}</div>
       <h3>Weekly workout goals</h3><div class="two">${field("sMin", "Minutes", settings.minutes)}${field("sStr", "Strength days", settings.strength)}</div>
-      <h3>About you</h3><p class="mute small">Used for BMI and sent to your scale for body fat.</p><div class="two">${field("sFeet", "Height, feet", settings.feet)}${field("sInches", "and inches", settings.inches)}${field("sAge", "Age", settings.age)}${pick("sSex", "Sex used by scale", [["", "Choose"], ["f", "Female"], ["m", "Male"]], settings.sex)}</div>${pick("sUnit", "Show weight in", [["lb", "Pounds"], ["kg", "Kilograms"]], settings.unit)}
+      <h3>About you</h3><p class="mute small">Used for BMI and estimates, and sent to your scale if it asks for them.</p><div class="two">${field("sFeet", "Height, feet", settings.feet)}${field("sInches", "and inches", settings.inches)}${field("sAge", "Age", settings.age)}${pick("sSex", "Sex used by scale", [["", "Choose"], ["f", "Female"], ["m", "Male"]], settings.sex)}</div>${pick("sUnit", "Show weight in", [["lb", "Pounds"], ["kg", "Kilograms"]], settings.unit)}
       ${field("sDay1", "Day 1 of your tracking (optional)", settings.day1, "date", `max="${today()}"`)}
       <h3>Daily check</h3><div>${Object.entries(HABITS).map(([k, h]) => `<label class="check"><input type="checkbox" id="h_${k}" ${settings.habits.includes(k) ? "checked" : ""}>${h.name}</label>`).join("")}</div>${acts()}
+      <h3>${self.claude?.use ? "Link your scale page" : "Link your main Daily Tracker"}</h3>${self.claude?.use
+        ? `<p class="mute small">Do this once. Copy this code, then paste it into the settings of the scale page in Bluefy. Weigh-ins can then be sent here with one tap.</p>${settings.home ? `<div id="codeBox">${settings.linkKey ? codeHtml() : `<button class="full" data-act="makeCode">Get my link code</button>`}</div>` : `<p class="note">This copy doesn't know its own address yet, so it can't make a code.</p>`}`
+        : `<p class="mute small">${linkCode() ? "Linked. Paste a new code only if you need to link again." : "Paste the link code from your main Daily Tracker's settings."}</p><label>Link code<input id="sLink" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${linkCode() ? "Already linked" : "Paste the code here"}"></label><button class="full" data-act="link">Link</button>`}
       <h3>Your data</h3><p class="mute small">${self.claude?.use ? "Your entries are saved to your Claude account and aren't visible to anyone else, even if you share this page." : "Your entries are saved only in this browser. Clearing its data erases them, so save a copy now and then."}</p>${downloads || !self.claude?.use ? `<button class="full" data-act="export">Save a copy of everything</button>` : ""}<label>Bring in a saved copy<input type="file" id="import" accept=".json,application/json"></label>`,
     open() { $("import").onchange = importFile; },
     async save(v) {
@@ -411,6 +422,16 @@ const setRow = (s, i) => `<div class="set"><label>Exercise<input id="x${i}n" val
 const drawSets = a => { $("sets").innerHTML = a.sets.map(setRow).join(""); };
 const readSets = a => a.sets = a.sets.map((s, i) => ({ name: $(`x${i}n`).value.trim(), sets: num($(`x${i}s`).value), reps: num($(`x${i}r`).value), weight: num($(`x${i}w`).value), unit: s.unit || settings.unit }));
 
+const codeHtml = () => `<label>Link code<input id="linkOut" readonly value="${esc(settings.home + "|" + settings.linkKey)}"></label><button class="full" data-act="copyCode" style="margin-top:10px">Copy link code</button>`;
+async function makeCode() {
+  const linkKey = tight(crypto.getRandomValues(new Uint8Array(16)));
+  if (await commit(() => save.settings({ ...settings, linkKey }))) { settings.linkKey = linkKey; if ($("codeBox")) $("codeBox").innerHTML = codeHtml(); }
+}
+function linkUp() {
+  const c = readCode($("sLink").value); if (!c) return err("That doesn't look like a link code. Copy the whole code from your main Daily Tracker's settings.");
+  try { localStorage.setItem("daily-tracker.link", JSON.stringify(c)); close(); toast("Linked. After a weigh-in, tap Send to my Daily Tracker."); } catch { err("This browser wouldn't save the code."); }
+}
+
 /* ---------- Claude's macro estimate ---------- */
 async function estimate(btn) {
   const name = $("fName").value.trim(); if (!name) return err("Say what you ate first."); err("");
@@ -433,7 +454,7 @@ function body(d, kg) {
   return JSON.parse(JSON.stringify({ fat, bmi: ok(d[1] / 10, 8, 90), subcut: ok(d[3] / 10, 1, 70), visceral: ok(d[4], 1, 60), muscleKg: ok(d[5] / 10, lean * .5, lean), bmr: ok(d[6], 500, 5000), boneKg: ok(d[7] / 10, .5, 8), water: ok(d[8] / 10, 20, 80), bodyAge: ok(d[9], 5, 120), protein: ok(d[10] / 10, 5, 35) }));
 }
 function decoder() {   // feed it messages; it keeps the live reading and the scale's stored ones apart
-  const s = { live: null, older: [], done: false }; let dump = {}, rec = null;
+  const s = { live: null, older: [], done: false }; let dump = {}, rec = null, ohm = 0;
   s.feed = b => {
     if (b.length === 20) {
       if (b[0] === 0xac && b[2] === 0xff) rec = { t: new Date(2000 + b[6], b[7] - 1, b[8], b[9], b[10], b[11]).getTime(), d: { 0: be(b, 12), 1: be(b, 14), 2: be(b, 16), 3: be(b, 18) } };
@@ -445,12 +466,15 @@ function decoder() {   // feed it messages; it keeps the live reading and the sc
     if ((b[6] === 0xce || b[6] === 0xca) && !v) {
       const kg = be(b, 2) / 10; if (!(kg >= 5 && kg <= 300)) return;
       if (b[6] === 0xce) { if (!s.live) { s.moving = kg; return "moving"; } return; }
-      if (!s.live || Math.abs(s.live.kg - kg) > .15) { s.live = { kg }; dump = {}; s.done = false; } return "weight";
+      if (!s.live || Math.abs(s.live.kg - kg) > .15) { s.live = { kg }; ohm = 0; dump = {}; s.done = false; } return "weight";
     }
-    if (b[6] !== 0xcb || !s.live) return;
-    if (b[2] === 0xfd && b[3] === 1 && v) { s.live.ohm = v; return; }
+    if (b[6] === 0xcc && b[2] === 0xfe && b[3] === 0x0f) return "asks";
+    if (b[6] !== 0xcb) return;
+    // Connecting after the weight has settled gives no weight message, but the results that follow include the weight.
+    if (b[2] === 0xfd && b[3] === 1 && v) { if (s.live) s.live.ohm = v; else ohm = v; return "measuring"; }
+    if (b[2] === 0xfd && b[3] === 0) return "measuring";
     if (b[2] === 0xfd && b[3] === 0xff && !s.done && s.live) return "nofeet";
-    if (b[2] === 0xfe && b[3] === 0xfc) { Object.assign(s.live, body(dump, s.live.kg)); dump = {}; s.done = true; return "done"; }
+    if (b[2] === 0xfe && b[3] === 0xfc) { const kg = dump[0] / 10; if (!s.live) { if (!(kg >= 20 && kg <= 300)) { dump = {}; return; } s.live = { kg, ...(ohm ? { ohm } : {}) }; } Object.assign(s.live, body(dump, s.live.kg)); dump = {}; s.done = true; return "done"; }
     if (b[2] === 0xfe && b[3] <= 10) dump[b[3]] = v;
   };
   return s;
@@ -460,14 +484,26 @@ function offer(list, text) {
   const box = $("found"); if (!box || !sheet) return; list = list.filter(r => !known(r)).sort((a, b) => b.t - a.t); sheet.args.found = list;
   box.innerHTML = list.length ? `<p>${text}</p>${list.map((r, i) => `<label class="check"><input type="checkbox" id="r${i}" ${r.live ? "checked" : ""}><span>${mass(r.kg)}${r.fat ? ", " + fmt(r.fat, 1) + "% fat" : ""}<span class="mute small" style="display:block">${when(r.t)}</span></span></label>`).join("")}<button class="main full" data-act="addFound">Add the ticked ones</button>` : "";
 }
-function readReport() {
+// A weigh-in saved without body measurements can be completed from the scale's own memory of it.
+async function complete(list) {
+  let n = 0;
+  for (const r of list) {
+    const w = r.fat && allWeights().find(w => !w.fat && Math.abs(w.kg - r.kg) < .15 && Math.abs(w.t - r.t) < 18e4); if (!w) continue;
+    const { t, live, ...more } = r; if (await commit(() => save.day(w.date, o => { o.weights = o.weights.map(x => x.id === w.id ? { ...more, ...x } : x); }))) n++;
+  }
+  if (n) toast("Filled in missing measurements for " + (n === 1 ? "an earlier weigh-in" : n + " earlier weigh-ins"));
+  return n;
+}
+async function readReport() {
   err(""); const d = decoder();
   for (const m of $("report").value.matchAll(/\bin\s+ffb2\s+((?:[0-9a-f]{2}(?:\s+|$))+)/gi)) d.feed(m[1].trim().split(/\s+/).map(x => parseInt(x, 16)));
   if (!d.live && !d.older.length) { offer([], ""); return err("There's no weigh-in in that text. Copy the whole report from the Scale Reader and paste it again."); }
+  const filled = await complete(d.older), text = $("report").value, clock = c => [...text.matchAll(new RegExp("out\\s+ffb1\\s+ac 02 " + c + " (..) (..) (..)", "gi"))].pop()?.slice(1).map(x => parseInt(x, 16));
+  const D = clock("fd"), T = clock("fc"), at = D && T ? new Date(2000 + D[0], D[1] - 1, D[2], ...T).getTime() : 0, liveAt = at > 0 && at <= Date.now() ? at : Date.now();
   const match = d.live && d.older.filter(o => Math.abs(o.kg - d.live.kg) < .05).sort((a, b) => b.t - a.t)[0];
-  let list = d.older.map(o => o === match ? { ...o, ...d.live, t: o.t, live: true } : o); if (d.live && !match) list = [{ ...d.live, t: Date.now(), live: true }, ...list];
+  let list = d.older.map(o => o === match ? { ...o, ...d.live, t: o.t, live: true } : o); if (d.live && !match) list = [{ ...d.live, t: liveAt, live: true }, ...list];
   offer(list, "Weigh-ins in this report. The newest is ticked. Tick older ones only if they're yours.");
-  if (!sheet.args.found.length) err("Every weigh-in in that report is already in your diary.");
+  if (!sheet.args.found.length && !filled) err("Every weigh-in in that report is already in your diary.");
 }
 const strip = ({ live, ...r }) => ({ id: "s" + r.t.toString(36) + Math.round(r.kg * 10), ...r });
 async function addFound() {
@@ -477,47 +513,117 @@ async function addFound() {
 let scale = null, scaleLog = [];
 const hex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join(" ");
 const note = t => { scaleLog.push(((Date.now() - scaleLog.t0) / 1000).toFixed(1) + "s  " + t); if ($("copyLog")) $("copyLog").hidden = false; };
+const why = e => [e?.name, e?.message ?? (typeof e === "object" ? "" : e)].filter(x => x !== undefined && x !== "").join(" ") || String(e);
+const step = (name, job, ms, quiet) => { let t; return Promise.race([Promise.resolve(job), new Promise((_, no) => { t = setTimeout(() => no(new Error("no answer after " + ms / 1000 + "s")), ms); })]).then(v => { if (!quiet) note(name + ": ok"); return v; }, e => { throw new Error(name + ": " + why(e)); }).finally(() => clearTimeout(t)); };
+const toBytes = v => { if (!v) return null; const b = v instanceof ArrayBuffer ? new Uint8Array(v) : v.buffer ? new Uint8Array(v.buffer).slice(v.byteOffset, v.byteOffset + v.byteLength) : Array.isArray(v) ? Uint8Array.from(v) : null; return b?.length ? b : null; };
 async function copyLog(b) {
-  const text = ["Daily Tracker scale report", navigator.userAgent, "", ...scaleLog].join("\n");
+  const text = ["Daily Tracker scale report, version " + VERSION, navigator.userAgent, "", ...scaleLog].join("\n");
   try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { $("report").value = text; $("report").select(); b.textContent = "Couldn't copy. Select the text in the box below and copy it."; }
 }
-function stopScale() { const s = scale; scale = null; try { if (s?.device?.gatt.connected) s.device.gatt.disconnect(); } catch {} }
-async function connect() {
+function stopScale() { const s = scale; scale = null; s?.off.forEach(f => { try { f(); } catch {} }); try { if (s?.device?.gatt.connected) s.device.gatt.disconnect(); } catch {} }
+async function connect(all) {
   const say = t => { if ($("btText")) $("btText").textContent = t; }, btn = $("bt"), uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`;
-  err(""); stopScale(); scaleLog = []; scaleLog.t0 = Date.now(); let device;
-  try { device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "SWAN" }], optionalServices: [uuid("ffb0")] }); }
+  err(""); stopScale(); scaleLog = []; scaleLog.t0 = Date.now(); if ($("send")) $("send").textContent = ""; note("looking for " + (all ? "all devices" : "SWAN")); let device;
+  try { device = await navigator.bluetooth.requestDevice({ ...(all ? { acceptAllDevices: true } : { filters: [{ namePrefix: "SWAN" }, { services: [uuid("ffb0")] }] }), optionalServices: [uuid("ffb0")] }); }
   catch (e) {
     note("chooser: " + e.name + " " + e.message);
     if (e.name === "NotFoundError") return say("No scale was picked. Wake the scale and press Connect again.");
     return err((e.name === "SecurityError" || /policy|disallowed/i.test(e.message) ? "This page isn't allowed to use Bluetooth here. " : "Couldn't look for the scale. Check that Bluetooth is on. ") + "Typing your weight still works. Details: " + e.name + " " + e.message);
   }
-  const s = scale = { device, d: decoder(), t: Date.now(), id: null }, live = () => scale === s && sheet?.kind === "scale";
-  btn.disabled = true; say("Connecting…"); note("device name: " + device.name);
+  const s = scale = { device, d: decoder(), heard: 0, off: [], id: null }, live = () => scale === s && sheet?.kind === "scale";
+  btn.disabled = true; say("Connecting…"); note("device name: " + (device.name || "(none)") + ", id ends " + String(device.id || "?").slice(-6));
   const store = async () => { const r = s.d.live; if (!r) return; s.when ||= Date.now(); const x = { id: s.id ||= uid(), t: s.when, ...r }; if (await commit(() => addTo(keyOf(new Date(x.t)), "weights", x))) { s.stored = true; return true; } err("Couldn't save. Write the weight down before closing."); };
   device.addEventListener("gattserverdisconnected", () => { if (scale !== s) return; note("disconnected"); if ($("bt")) $("bt").disabled = false; say(s.stored ? "Saved. The scale has gone to sleep." : "The scale disconnected before a reading came through. Wake it and connect again."); });
   try {
-    const server = await device.gatt.connect(), svc = await server.getPrimaryService(uuid("ffb0")), out = await svc.getCharacteristic(uuid("ffb1")), inn = await svc.getCharacteristic(uuid("ffb2"));
-    inn.addEventListener("characteristicvaluechanged", async e => {
-      const v = e.target.value, bytes = new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)); note("in  ffb2  " + hex(bytes)); const what = s.d.feed(bytes); if (!live()) return;
+    const server = await step("connect", device.gatt.connect(), 20000), svc = await step("find scale service", server.getPrimaryService(uuid("ffb0")), 10000);
+    const out = await step("find ffb1", svc.getCharacteristic(uuid("ffb1")), 8000), inn = await step("find ffb2", svc.getCharacteristic(uuid("ffb2")), 8000);
+    let extra = null; try { extra = await step("find ffb3", svc.getCharacteristic(uuid("ffb3")), 8000); } catch (e) { note(why(e)); }
+    note("ffb1 can: " + ["write", "writeWithoutResponse"].filter(k => out.properties?.[k]).join(", ") + "; has: " + ["writeValue", "writeValueWithoutResponse", "writeValueWithResponse"].filter(k => typeof out[k] === "function").join(", "));
+    const take = async (id, c, e) => {
+      const bytes = toBytes(e?.target?.value) || toBytes(e?.detail?.value) || toBytes(c.value); note(`in  ${id}  ` + (bytes ? hex(bytes) : "(empty)")); s.heard++;
+      if ($("count")) $("count").textContent = `. Signals received: ${s.heard}`;
+      if (id !== "ffb2" || !bytes) return;
+      if (bytes.length === 8 && bytes[0] === 0xac && bytes[1] === 0xff && !s.body) {   // the food scale is also called SWAN, but answers ac ff instead of ac 02
+        note("this is the food scale"); if (!live()) return; stopScale(); if ($("bt")) $("bt").disabled = false; say("That was your food scale.");
+        return err("Your food scale is also called SWAN. Turn it off, step on your body scale to light it up, and press Connect again.");
+      }
+      if (bytes[0] === 0xac && bytes[1] === 2) s.body = true;
+      const what = s.d.feed(bytes); if (["moving", "weight", "measuring", "done"].includes(what)) s.quiet = true; if (what === "measuring") s.hush = true; if (!live()) return;
       if (what === "moving") { $("btLive").textContent = mass(s.d.moving); say("Stand still…"); }
-      if (what === "weight") { $("btLive").textContent = mass(s.d.live.kg); if (!s.weighed) { s.weighed = true; say("Got your weight. Stay on, barefoot, while it reads the rest."); await store(); } }
+      if (what === "weight") { $("btLive").textContent = mass(s.d.live.kg); if (!s.weighed) { s.weighed = true; clearTimeout(s.late); s.late = setTimeout(() => { if (live() && !s.d.done) { note("no body measurements came"); showSend({ ...s.d.live, t: s.when }); say("Your weight is saved, but the scale didn't send body fat and the rest. Step off, wait until its screen goes dark, then connect and weigh in again."); if ($("bt")) $("bt").disabled = false; } }, 25000); say("Got your weight. Stay on, barefoot, while it reads the rest."); await store(); } }
+      if (what === "asks" && profile()) { clearTimeout(s.ask); s.ask = setTimeout(async () => { if (!live() || s.d.done) return; note("no results yet, sending your details once more"); s.nudge = true; try { await s.who(); } finally { s.nudge = false; } }, 5000); }
       if (what === "nofeet") say("Weight saved, but the scale couldn't read through your feet. Try bare, slightly damp feet next time.");
-      if (what === "done") { say("Saving…"); if (await store() && live()) say(`Saved with ${Object.keys(s.d.live).length} measurements. You can step off.`); }
-      if (what === "older") { clearTimeout(s.wait); s.wait = setTimeout(() => { if (live()) offer(s.d.older.filter(o => !(s.d.live && Math.abs(o.kg - s.d.live.kg) < .15 && Math.abs(o.t - s.when) < 3e5)), "The scale also remembers these. Tick only the ones that are yours."); }, 800); }
-    });
-    await inn.startNotifications();
-    const cmd = async (...a) => { const t = [...a, 0xcc], m = Uint8Array.from([0xac, 2, ...t, sum(t)]); note("out ffb1  " + (a[0] === 0xfb ? "(your details, hidden)" : hex(m))); await (out.writeValueWithoutResponse ? out.writeValueWithoutResponse(m) : out.writeValue(m)); await new Promise(r => setTimeout(r, 150)); };
-    const n = new Date(), p = profile(), who = async () => { if (p) await cmd(0xfb, p.male ? 1 : 2, p.age, Math.round(p.cm)); }, unit = () => cmd(0xfe, 6, settings.unit === "kg" ? 0 : 1, 0);
-    await cmd(0xf7, 0, 0, 0); await cmd(0xfa, 0, 0, 0); await who();
+      if (what === "measuring" && !s.weighed && !s.late) { say("Your scale is already measuring. Stay on, barefoot."); s.late = setTimeout(() => { if (live() && !s.d.done && !s.weighed) { note("connected after the weight, nothing followed"); say("Connected a little too late to catch your weight. Step off, wait until the screen goes dark, press Connect, then step on."); if ($("bt")) $("bt").disabled = false; } }, 20000); }
+      if (what === "done") { s.weighed = true; $("btLive").textContent = mass(s.d.live.kg); say("Saving…"); if (await store() && live()) { say(`Saved with ${Object.keys(s.d.live).length} measurements. You can step off.`); showSend({ ...s.d.live, t: s.when }); } }
+      if (what === "older") { clearTimeout(s.wait); s.wait = setTimeout(async () => { await complete(s.d.older); if (live()) offer(s.d.older.filter(o => !(s.d.live && Math.abs(o.kg - s.d.live.kg) < .15 && Math.abs(o.t - s.when) < 3e5)), "The scale also remembers these. Tick only the ones that are yours."); }, 800); }
+    };
+    // The scale answers on both ffb2 and ffb3, and the reader that worked listened to both.
+    const listen = async () => { for (const [id, c] of [["ffb3", extra], ["ffb2", inn]]) if (c) try { await step("listen to " + id, c.startNotifications(), 6000); } catch (e) { note(why(e)); if (id === "ffb2") s.deaf = e; } };
+    for (const [id, c] of [["ffb3", extra], ["ffb2", inn]]) if (c) { const h = e => { take(id, c, e).catch(x => note("reading problem: " + why(x))); }; c.addEventListener("characteristicvaluechanged", h); s.off.push(() => c.removeEventListener?.("characteristicvaluechanged", h)); }
+    await listen();
+    // Some iPhone browsers offer a write method that never answers, so try each in turn and keep the one that works.
+    const ways = ["writeValueWithoutResponse", "writeValue"].filter(k => typeof out[k] === "function"); let way = 0;
+    const cmd = async (...a) => {
+      if (!s.nudge && (s.hush || s.quiet && ![0xfb, 0xfc, 0xfd].includes(a[0]))) return;
+      const t = [...a, 0xcc], m = Uint8Array.from([0xac, 2, ...t, sum(t)]); note("out ffb1  " + (a[0] === 0xfb ? "(your details, hidden)" : hex(m)));
+      for (let tries = 0; tries < ways.length; tries++) { try { await step(ways[way], out[ways[way]](m), 1500, true); break; } catch (e) { note(why(e)); way = (way + 1) % ways.length; } }
+      await new Promise(r => setTimeout(r, 150));
+    };
+    const n = new Date(), p = profile(), who = async () => { if (p) await cmd(0xfb, p.male ? 1 : 2, p.age, Math.round(p.cm)); }, unit = () => cmd(0xfe, 6, settings.unit === "kg" ? 0 : 1, 0); s.who = who;
+    await cmd(0xf7, 0, 0, 0); await cmd(0xfa, 0, 0, 0); await who();   // it needs height, age and sex to work out body fat
+    if (!p) note("no details filled in, so none sent");
     await cmd(0xfd, n.getFullYear() - 2000, n.getMonth() + 1, n.getDate()); await cmd(0xfc, n.getHours(), n.getMinutes(), n.getSeconds()); await unit();
     if (live() && !s.weighed) say("Connected. Step on barefoot and stand still.");
-    for (let i = 1; i <= 45 && live() && !s.d.done && device.gatt.connected; i++) { await new Promise(r => setTimeout(r, 2000)); if (!live() || s.d.done || !device.gatt.connected) break; if (!s.weighed && i % 4 === 0) { await cmd(0xfa, 1, 0, 0); await who(); } await unit(); }
-  } catch (e) { note("failed: " + e.name + " " + e.message); if (scale !== s) return; if (s.stored) return; stopScale(); if ($("bt")) $("bt").disabled = false; say("Not connected."); err("Couldn't connect. Wake the scale and try again. Details: " + e.name + " " + e.message); }
+    // Messages sent while someone is on the scale seem to make it skip the body measurements, so stop at the first weight signal.
+    for (let i = 1; i <= 45 && live() && !s.quiet && device.gatt.connected !== false; i++) {
+      await new Promise(r => setTimeout(r, 2000)); if (!live() || s.quiet || device.gatt.connected === false) break;
+      if (!s.heard && (i === 2 || i === 6)) { note("nothing heard, listening again"); await listen(); }
+      if (!s.weighed && i % 4 === 0) { await cmd(0xfa, 1, 0, 0); await who(); }
+      if (!s.weighed && i === 12) err("Still connected, but no weight has come through. Press Copy report and send it to Claude.");
+      await unit();
+    }
+  } catch (e) { note("failed: " + why(e)); if (scale !== s) return; if (s.stored) return; stopScale(); if ($("bt")) $("bt").disabled = false; say("Not connected."); err(/find scale service/.test(why(e)) ? "That device isn't a scale this app can read. Press Connect and pick a different one." : "Couldn't connect. Wake the scale and try again. Details: " + why(e)); }
 }
+
+/* ---------- Handing a weigh-in from the public page to the private diary ----------
+   The reading travels in the link's #part, scrambled with a key that only the two copies hold, so the link itself gives nothing away. */
+const FIELDS = ["t", "kg", "ohm", ...Object.keys(METRICS).filter(k => k !== "kg" && !METRICS[k].est && k !== "leanKg")];
+const unhex = h => Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16)), tight = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+const keyFrom = h => crypto.subtle.importKey("raw", unhex(h), "AES-GCM", false, ["encrypt", "decrypt"]);
+const linkCode = () => { try { return JSON.parse(localStorage.getItem("daily-tracker.link")); } catch { return null; } };
+const readCode = text => { const m = /(https:\/\/claude\.ai\/[\w/-]+)\s*\|\s*([0-9a-f]{32})/i.exec(text || ""); return m && { home: m[1], key: m[2].toLowerCase() }; };
+async function sendUrl(w) {
+  const c = linkCode(); if (!c || self.claude?.use || !self.crypto?.subtle) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12)), plain = new TextEncoder().encode(FIELDS.map(k => w[k] == null ? "" : +(+w[k]).toFixed(2)).join(","));
+  return c.home + "#weigh-" + tight(iv) + tight(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyFrom(c.key), plain)));
+}
+async function showSend(w) {
+  const box = $("send"); if (!box || !w) return; let url = null; try { url = await sendUrl(w); } catch (e) { note("send link: " + why(e)); }
+  box.textContent = ""; if (!url) return; const a = document.createElement("a"); a.href = url; a.className = "send"; a.textContent = "Send to my Daily Tracker"; box.append(a);
+}
+let taken = "";
+async function receive() {
+  const m = /^#weigh-([0-9a-f]{60,1200})$/.exec(location.hash); if (!m || m[1] === taken || !self.claude?.use) return; taken = m[1];
+  for (let i = 0; i < 300 && !ready; i++) await new Promise(r => setTimeout(r, 200));
+  if (!ready) { taken = ""; return; }
+  let r;
+  try {
+    const b = unhex(m[1]), text = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await keyFrom(settings.linkKey), b.slice(12))), v = text.split(",");
+    r = Object.fromEntries(FIELDS.map((k, i) => [k, v[i] === "" || v[i] == null ? null : +v[i]]).filter(([, x]) => Number.isFinite(x)));
+    if (!(r.kg >= 20 && r.kg <= 300 && r.t > 1.6e12 && r.t <= Date.now() + 6e5)) throw 0;
+  } catch { toast("That weigh-in couldn't be read. Link the scale page again in settings."); return; }
+  tab = "body"; date = today(); draw(); location.hash = "body";
+  const old = allWeights().find(w => Math.abs(w.kg - r.kg) < .15 && Math.abs(w.t - r.t) < 6e4);
+  if (old && (old.fat || !r.fat)) return toast("That weigh-in is already in your diary.");
+  if (old) { await complete([r]); return; }
+  const x = strip(r), k = keyOf(new Date(x.t));
+  await commit(() => addTo(k, "weights", x), "Weigh-in added: " + mass(x.kg) + (x.fat ? ", " + fmt(x.fat, 1) + "% fat" : ""), () => dropFrom(k, "weights", x.id));
+}
+addEventListener("hashchange", receive);
 
 /* ---------- Copies ---------- */
 async function exportAll() {
-  const text = JSON.stringify({ app: "daily-tracker", version: 1, saved: new Date().toISOString(), settings, days }, null, 1), name = `daily-tracker-${today()}.json`;
+  const text = JSON.stringify({ app: "daily-tracker", version: 1, saved: new Date().toISOString(), settings: { ...settings, linkKey: undefined }, days }, null, 1), name = `daily-tracker-${today()}.json`;
   try { if (downloads) await downloads.save({ filename: name, data: new Blob([text], { type: "application/json" }) }); else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } } catch { toast("The copy wasn't saved."); }
 }
 async function importFile(e) {
@@ -547,7 +653,11 @@ document.addEventListener("click", async e => {
     if (d.act === "remove") SHEETS[sheet.kind].remove(a);
     if (d.act === "estimate") estimate(b);
     if (d.act === "connect") connect();
+    if (d.act === "connectAll") connect(true);
     if (d.act === "copyLog") copyLog(b);
+    if (d.act === "makeCode") makeCode();
+    if (d.act === "link") linkUp();
+    if (d.act === "copyCode") navigator.clipboard.writeText($("linkOut").value).then(() => { b.textContent = "Copied"; }, () => { $("linkOut").select(); b.textContent = "Select the code above and copy it"; });
     if (d.act === "readReport") readReport();
     if (d.act === "addFound") addFound();
     if (d.act === "export") exportAll();
@@ -559,7 +669,7 @@ document.addEventListener("click", async e => {
 /* ---------- Start. A new version of the page keeps the open form. ---------- */
 let kept = null;
 self.claude?.hot?.snapshot?.(() => { const s = sheet && sheet.kind !== "scale" ? { kind: sheet.kind, args: { id: sheet.args.id, date: sheet.args.date, h: sheet.args.h, draft: sheet.kind === "workout" ? { sets: readSets(sheet.args) } : undefined }, vals: vals() } : null; return { tab, date, range, metric, s }; });
-const start = s => { if (s?.tab) { ({ tab, date, range, metric } = s); kept = s.s; } self.claude?.use ? openCloud().catch(() => { trouble = "Your diary couldn't be opened. Close this page and open it again."; draw(); }) : openLocal(); if (kept) { const t = setInterval(() => { if (ready) { clearInterval(t); show(kept.kind, kept.args, kept.vals); } }, 200); } };
+const start = s => { if (s?.tab) { ({ tab, date, range, metric } = s); kept = s.s; } self.claude?.use ? openCloud().catch(() => { trouble = "Your diary couldn't be opened. Close this page and open it again."; draw(); }) : openLocal(); receive(); if (kept) { const t = setInterval(() => { if (ready) { clearInterval(t); show(kept.kind, kept.args, kept.vals); } }, 200); } };
 self.claude?.hot?.ready ? claude.hot.ready(start) : start(self.claude?.hot?.data);
 }
 </script>
